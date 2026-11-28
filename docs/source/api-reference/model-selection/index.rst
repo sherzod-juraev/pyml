@@ -6,6 +6,7 @@ Model Selection
 
     train-test-split
     kfold
+    stratified-kfold
     cross-val-score
 
 .. only:: html
@@ -53,6 +54,26 @@ Model Selection
                     :expand:
 
                     Open K Fold
+
+        .. grid-item-card::
+            :text-align: center
+            :shadow: md
+
+            .. card-header::
+
+                Stratified K Fold
+
+            Split sample indices into train and validation folds that keep
+            the proportions of the classes, for classification.
+
+            .. card-footer::
+
+                .. button-ref:: stratified-kfold
+                    :ref-type: doc
+                    :color: primary
+                    :expand:
+
+                    Open Stratified K Fold
 
         .. grid-item-card::
             :text-align: center
