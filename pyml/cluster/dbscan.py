@@ -114,13 +114,12 @@ class DBSCAN(Clusterer):
         eps : float, optional
             The maximum distance between two points for one to be
             considered in the neighborhood of the other; must be positive
-            and finite. Defaults to 0.5.
+            and finite.
         min_samples : int, optional
             The number of points required within a distance of eps for a
             point to be considered a core point; must be at least 1.
-            Defaults to 5.
         metric : {"euclidean", "cityblock", "chebyshev"}, optional
-            Distance metric used to find neighbors. Defaults to "euclidean".
+            Distance metric used to find neighbors.
         """
         super().__init__()
         self.eps: float = eps

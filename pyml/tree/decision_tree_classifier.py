@@ -37,22 +37,19 @@ class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
     min_samples : int, optional
         Minimum number of samples required to consider splitting a node;
         must be at least 1. Nodes with fewer samples become leaves.
-        Defaults to 2.
     min_impurity_decrease : float, optional
         Minimum impurity gain required to accept a split. A candidate
         split whose gain falls below this becomes a leaf instead. Must
-        be non-negative. Defaults to 1e-7.
+        be non-negative.
     max_features : int or None, optional
         Number of features drawn at random, without replacement, as split
         candidates at each node; must be at least 1 and at most the number
         of features seen in fit. None, or the number of features itself,
-        uses every feature and makes the tree deterministic. Defaults to
-        None.
+        uses every feature and makes the tree deterministic.
     random_state : int or None, optional
         Seed for the generator that draws the candidate features; must be
         non-negative. Only used when max_features is smaller than the
-        number of features. None draws a fresh seed on every fit. Defaults
-        to None.
+        number of features. None draws a fresh seed on every fit.
 
     Attributes
     ----------

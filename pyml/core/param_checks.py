@@ -27,7 +27,7 @@ def check_positive(name: str, value: float, /, *, finite: bool = False) -> None:
     value : float
         Parameter value to check.
     finite : bool, optional
-        If True, infinite values are rejected as well. Defaults to False.
+        If True, infinite values are rejected as well.
 
     Raises
     ------
@@ -50,7 +50,7 @@ def check_non_negative(name: str, value: float, /, *, finite: bool = False) -> N
     value : float
         Parameter value to check.
     finite : bool, optional
-        If True, infinite values are rejected as well. Defaults to False.
+        If True, infinite values are rejected as well.
 
     Raises
     ------
@@ -122,7 +122,6 @@ def check_integer(name: str, value: object, /, *, minimum: int | None = None) ->
         Parameter value to check.
     minimum : int or None, optional
         Smallest accepted value. If None, any integer is accepted.
-        Defaults to None.
 
     Raises
     ------

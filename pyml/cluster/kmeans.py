@@ -122,14 +122,13 @@ class KMeans(PredictableClusterer):
             The number of clusters to form; must be at least 1.
         max_iter : int, optional
             Maximum number of assignment/update iterations; must be at
-            least 1. Defaults to 300.
+            least 1.
         tol : float, optional
             Minimum total squared centroid movement between consecutive
             iterations required to continue; must be non-negative.
-            Defaults to 1e-4.
         random_state : int or None, optional
             Seed for the random number generator used in initialization;
-            must be non-negative when given. Defaults to None.
+            must be non-negative when given.
         """
         super().__init__()
         self.n_clusters: int = n_clusters

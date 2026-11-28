@@ -248,15 +248,15 @@ class KFold(_BaseKFold):
     ----------
     n_splits : int, optional
         Number of folds, at least 2. It must not be greater than the number of
-        samples, which ``split`` checks. Defaults to 5.
+        samples, which ``split`` checks.
     shuffle : bool, optional
         Whether to shuffle the samples before they are divided into folds. If
         False, the folds are consecutive blocks of the samples in their original
-        order. Defaults to False.
+        order.
     random_state : int or None, optional
         Non-negative seed of the generator that shuffles the samples. It has an
         effect only when ``shuffle`` is True. If None, every call of ``split``
-        shuffles differently. Defaults to None.
+        shuffles differently.
 
     Attributes
     ----------
@@ -294,7 +294,7 @@ class KFold(_BaseKFold):
             samples is used.
         y : ndarray or None, optional
             Targets of shape (n_samples,). Only its number of samples is
-            checked. Defaults to None.
+            checked.
 
         Yields
         ------

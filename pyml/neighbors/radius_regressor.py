@@ -105,15 +105,13 @@ class RadiusNeighborsRegressor(Regressor):
         ----------
         radius : float, optional
             Radius within which training samples are considered neighbors;
-            must be positive and finite. Defaults to 1.0.
+            must be positive and finite.
         metric : {"euclidean", "chebyshev", "cityblock"}, optional
-            Distance metric used to find neighbors. Defaults to "euclidean".
+            Distance metric used to find neighbors.
         weights : {"uniform", "distance"}, optional
             How neighbors are weighted when averaging their targets.
-            Defaults to "uniform".
         outlier_label : float or None, optional
             Value to assign when no neighbors are found within the radius.
-            Defaults to None.
         """
         super().__init__()
         self.radius: float = radius

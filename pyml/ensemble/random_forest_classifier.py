@@ -41,27 +41,27 @@ class RandomForestClassifier(_ForestBase[DecisionTreeClassifier], Classifier):
         unchanged.
     n_estimators : int, optional
         Number of trees in the forest; must be at least 1. A forest of a single
-        tree is allowed. Defaults to 100.
+        tree is allowed.
     min_samples : int, optional
         Minimum number of samples required to consider splitting a node of a
-        tree; must be at least 1. Defaults to 2.
+        tree; must be at least 1.
     min_impurity_decrease : float, optional
         Minimum impurity gain required to accept a split in a tree; must be
-        non-negative. Defaults to 1e-7.
+        non-negative.
     max_features : int, {"sqrt"} or None, optional
         Number of features drawn at random, without replacement, as split
         candidates at each node of every tree. An int must be at least 1 and at
         most the number of features seen in fit. "sqrt" uses the integer part
         of the square root of the number of features. None uses every feature,
-        so only the bootstrap decorrelates the trees. Defaults to "sqrt".
+        so only the bootstrap decorrelates the trees.
     bootstrap : bool, optional
         If True, each tree is grown on a bootstrap sample: as many rows as the
         training set, drawn with replacement. If False, every tree sees the
-        whole training set. Defaults to True.
+        whole training set.
     random_state : int or None, optional
         Seed that makes the forest reproducible; must be non-negative. It
         controls the bootstrap samples and the feature sampling of the trees.
-        None draws fresh randomness on every fit. Defaults to None.
+        None draws fresh randomness on every fit.
 
     Attributes
     ----------
