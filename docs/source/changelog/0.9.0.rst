@@ -1,0 +1,42 @@
+0.9.0
+=====
+
+Added
+-----
+
+- ``StratifiedKFold`` in ``pyml.model_selection``. It divides each class among the ``n_splits``
+  folds on its own, so every fold has about the share of each class that the whole data has,
+  and the folds, and the numbers of samples of one class in them, differ by at most one sample.
+  ``split(X, y)`` takes the class labels and yields the training and validation indices of
+  each fold, like ``KFold``. ``shuffle`` and ``random_state`` shuffle the samples of each class
+  before they are divided. ``n_splits`` must not be greater than the number of samples of the
+  smallest class. (#106)
+- ``SplitterLike`` in ``pyml.core.protocols``, the protocol of an object that has ``n_splits``
+  and ``split(X, y)``. ``KFold`` and ``StratifiedKFold`` match it. (#106)
+
+Changed
+-------
+
+- ``cross_val_score`` accepts any ``SplitterLike`` as ``cv``, so ``StratifiedKFold`` and
+  splitters of the user work too. An integer still means ``KFold(k)``. (#106)
+
+Documentation
+-------------
+
+- A "Machine Learning Workflow" group of examples, with a cross-validation example that shows
+  the spread of the scores of a single split, the folds, the pitfall of sorted data and the
+  preprocessing inside the folds. The example shows ``StratifiedKFold`` too. (#102, #106)
+- API pages for ``StratifiedKFold`` and ``SplitterLike``. The README table and the project
+  structure in ``CONTRIBUTING.md`` list ``StratifiedKFold``. (#106)
+
+Development
+-----------
+
+- ``KFold`` and ``StratifiedKFold`` share a private base class, ``_BaseKFold``, which holds
+  their parameters and the checks of ``split`` that do not depend on how the folds are made.
+  The ``KFold`` interface and its behavior are the same. (#106)
+- The ``pyml_hide_bases`` documentation extension unwraps a hidden base class through every
+  level, and lists a class that is reached twice once. Before, a hidden base that was the parent
+  of another hidden base, such as ``DataValidatorMixin`` under ``_BaseKFold``, stayed in the
+  "Bases:" line. (#106)
+- The Motivation field of the feature request form is now called Rationale. (#103)
