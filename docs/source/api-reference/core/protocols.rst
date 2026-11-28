@@ -50,3 +50,10 @@ Supports Predict Proba
 .. autoclass:: pyml.core.protocols.SupportsPredictProba
     :members:
     :show-inheritance:
+
+Splitter Like
+-------------
+
+.. autoclass:: pyml.core.protocols.SplitterLike
+    :members:
+    :show-inheritance:

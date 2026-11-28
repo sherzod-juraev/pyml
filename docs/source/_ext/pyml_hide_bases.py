@@ -4,7 +4,8 @@ Autodoc lists every direct base class of a documented class. For pyml that
 would expose implementation details (``_LinearModelBase``, ``BaseEstimator``,
 ``DataValidatorMixin``) that users never need to see. This extension hooks
 into autodoc's ``autodoc-process-bases`` event and replaces each hidden base
-with its own immediate parents (one level only).
+with its nearest visible ancestors: its own parents, and if one of them is
+hidden too, the parents of that one, and so on.
 
 A base is hidden if either:
 
@@ -44,19 +45,28 @@ def should_hide_base(base: type, hidden_names: frozenset[str]) -> bool:
 
 
 def unwrap_hidden_bases(bases: list[type], hidden_names: frozenset[str]) -> list[type]:
-    """Replace each hidden base with its immediate parents (1-level unwrapping).
+    """Replace each hidden base with its nearest visible ancestors.
 
-    ``object`` is never added, so a hidden base that only inherits from
-    ``object`` simply disappears.
+    A hidden base is replaced by its own bases, and the replacement is repeated
+    for each of them that is hidden too, so no hidden class is left in the
+    result. For example, ``_BaseKFold(ABC, DataValidatorMixin)`` gives ``ABC``,
+    because ``DataValidatorMixin`` is hidden and has no visible parent.
+
+    The order of the bases is kept and a class that is reached more than once is
+    listed once. ``object`` is never added by the unwrapping, so a hidden base
+    that only inherits from ``object`` simply disappears. A visible base is
+    always kept as it is.
     """
     new_bases: list[type] = []
     for base in bases:
         if should_hide_base(base, hidden_names):
-            new_bases.extend(
-                parent for parent in getattr(base, "__bases__", ()) if parent is not object
-            )
+            parents = unwrap_hidden_bases(list(getattr(base, "__bases__", ())), hidden_names)
+            visible = [parent for parent in parents if parent is not object]
         else:
-            new_bases.append(base)
+            visible = [base]
+        for item in visible:
+            if item not in new_bases:
+                new_bases.append(item)
     return new_bases
 
 

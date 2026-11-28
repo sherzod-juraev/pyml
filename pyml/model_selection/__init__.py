@@ -10,6 +10,7 @@ from typing import Any
 # Lazy-load all public API
 __all__ = [
     "KFold",
+    "StratifiedKFold",
     "cross_val_score",
     "train_test_split",
 ]
@@ -18,6 +19,7 @@ __all__ = [
 # Mapping: symbol → (module, name)
 _LAZY_IMPORTS = {
     "KFold": ("split", "KFold"),
+    "StratifiedKFold": ("split", "StratifiedKFold"),
     "cross_val_score": ("validation", "cross_val_score"),
     "train_test_split": ("split", "train_test_split"),
 }

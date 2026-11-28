@@ -9,7 +9,8 @@ different parts of the data, and reports all the scores.
 
 This page teaches no model. It shows how to measure one, with
 :func:`~pyml.model_selection.train_test_split`, :class:`~pyml.model_selection.KFold`,
-:class:`~pyml.pipeline.Pipeline` and :func:`~pyml.model_selection.cross_val_score`. The models
+:class:`~pyml.model_selection.StratifiedKFold`, :class:`~pyml.pipeline.Pipeline` and
+:func:`~pyml.model_selection.cross_val_score`. The models
 are :class:`~pyml.tree.DecisionTreeClassifier` and :class:`~pyml.neighbors.KNNClassifier`, and
 they are only something to measure.
 
@@ -40,8 +41,8 @@ import numpy as np
 from numpy.typing import NDArray
 from pyml_datasets import load_wine
 
-from pyml.core.protocols import SupervisedLike
-from pyml.model_selection import KFold, cross_val_score, train_test_split
+from pyml.core.protocols import SplitterLike, SupervisedLike
+from pyml.model_selection import KFold, StratifiedKFold, cross_val_score, train_test_split
 from pyml.neighbors import KNNClassifier
 from pyml.pipeline import Pipeline
 from pyml.preprocessing import StandardScaler
@@ -84,10 +85,17 @@ plt.show()
 # the second and the last 48 of the third. Without shuffling, every fold is a block of
 # consecutive wines, and the first validation fold has only the first variety. The model that is
 # scored on it was trained on just 23 of the 59 wines of that variety.
+#
+# Shuffling mixes the varieties, but only by chance: one shuffled validation fold has 21 wines of
+# the first variety and another only 6. :class:`~pyml.model_selection.StratifiedKFold` divides
+# each variety among the folds on its own, so every fold has the shares of the whole file: 11 or
+# 12 wines of the first variety, 14 or 15 of the second and 9 or 10 of the third. It needs the
+# labels, so its ``split`` takes ``y``, and it asks for at least ``n_splits`` wines of every
+# variety.
 Counts = NDArray[np.int64]
 
 
-def validation_counts(folds: KFold) -> Counts:
+def validation_counts(folds: SplitterLike) -> Counts:
     """Return the number of wines of each variety in each validation fold."""
     return np.array(
         [np.bincount(y[val_idx], minlength=3) for _, val_idx in folds.split(X, y)],
@@ -97,10 +105,12 @@ def validation_counts(folds: KFold) -> Counts:
 
 plain = KFold(n_splits=5)
 shuffled = KFold(n_splits=5, shuffle=True, random_state=0)
+stratified = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
 
-fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), layout="constrained", sharey=True)
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.6), layout="constrained", sharey=True)
 positions = np.arange(5)
-for ax, folds, title in zip(axes, (plain, shuffled), ("No shuffling", "Shuffled"), strict=True):
+titles = ("No shuffling", "Shuffled", "Stratified")
+for ax, folds, title in zip(axes, (plain, shuffled, stratified), titles, strict=True):
     counts = validation_counts(folds)
     left = np.zeros(5, dtype=np.int64)
     for variety in range(3):
@@ -128,13 +138,18 @@ plt.show()
 # folds of every fold and scores it on the validation fold. Given an integer, ``cv=5`` means
 # ``KFold(5)``, which does not shuffle. On sorted data the scores are lower and they vary from
 # one fold to the next. A ``KFold`` with ``shuffle=True`` and a ``random_state`` gives folds
-# that mix the varieties and are the same on every run.
+# that mix the varieties and are the same on every run. A ``StratifiedKFold`` also keeps the
+# shares of the varieties in every fold, which is the usual choice for a classifier. The two
+# shuffled kinds give similar means here; what ``StratifiedKFold`` guarantees is the make-up
+# of the folds, not a higher score.
 model = DecisionTreeClassifier(max_depth=3)
 
 plain_scores = cross_val_score(model, X, y, cv=5)
 shuffled_scores = cross_val_score(model, X, y, cv=shuffled)
+stratified_scores = cross_val_score(model, X, y, cv=stratified)
 print("cv=5, no shuffling:", plain_scores.round(3), f"mean {plain_scores.mean():.3f}")
 print("shuffled KFold:    ", shuffled_scores.round(3), f"mean {shuffled_scores.mean():.3f}")
+print("StratifiedKFold:   ", stratified_scores.round(3), f"mean {stratified_scores.mean():.3f}")
 
 # %%
 # Preprocessing belongs inside the folds

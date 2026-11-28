@@ -1,11 +1,13 @@
 """Utilities for splitting data into training, validation and test sets."""
 
+from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
+from ..core.base.validation import DataValidatorMixin
 from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 from ..core.exceptions import InvalidParameterError, ShapeMismatchError
 from ..core.param_checks import check_bool, check_integer
@@ -131,7 +133,104 @@ def train_test_split(
     return X[train_idx], X[test_idx], y[train_idx], y[test_idx]
 
 
-class KFold:
+class _BaseKFold(ABC, DataValidatorMixin):
+    """Base class of the K-fold splitters.
+
+    It holds the parameters that ``KFold`` and ``StratifiedKFold`` share and the
+    checks of ``split`` that do not depend on how the folds are made. A subclass
+    implements ``split``. The splitters are not estimators, so this class does
+    not inherit from ``BaseEstimator``.
+
+    Attributes
+    ----------
+    n_splits : int
+        The number of folds.
+    shuffle : bool
+        Whether the samples are shuffled before they are divided into folds.
+    random_state : int or None
+        The seed of the shuffling.
+    """
+
+    def __init__(
+        self,
+        n_splits: int = 5,
+        *,
+        shuffle: bool = False,
+        random_state: int | None = None,
+    ) -> None:
+        """Check and store the parameters of the splitter.
+
+        Parameters
+        ----------
+        n_splits : int, optional
+            Number of folds, at least 2.
+        shuffle : bool, optional
+            Whether to shuffle the samples before dividing them into folds.
+        random_state : int or None, optional
+            Non-negative seed of the shuffling.
+
+        Raises
+        ------
+        InvalidParameterError
+            If n_splits is not an integer of at least 2, shuffle is not a bool,
+            or random_state is not None and is not a non-negative integer.
+        """
+        check_integer("n_splits", n_splits, minimum=2)
+        check_bool("shuffle", shuffle)
+        if random_state is not None:
+            check_integer("random_state", random_state, minimum=0)
+
+        self.n_splits = n_splits
+        self.shuffle = shuffle
+        self.random_state = random_state
+
+    def _check_split_inputs(self, X: FeatureMatrix, y: npt.NDArray[Any] | None, /) -> None:
+        """Check the number of samples of X and y against n_splits.
+
+        Parameters
+        ----------
+        X : FeatureMatrix
+            Feature matrix of shape (n_samples, n_features).
+        y : ndarray or None
+            Targets of shape (n_samples,), or None when there are none.
+
+        Raises
+        ------
+        ShapeMismatchError
+            If y is given and X and y have a different number of samples.
+        InvalidParameterError
+            If n_splits is greater than the number of samples.
+        """
+        if y is not None:
+            self._validate_X_y_samples(X, y)
+        if self.n_splits > X.shape[0]:
+            raise InvalidParameterError(
+                f"n_splits={self.n_splits} is greater than the number of samples, {X.shape[0]}."
+            )
+
+    @abstractmethod
+    def split(
+        self, X: FeatureMatrix, y: npt.NDArray[Any]
+    ) -> Iterator[tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]]:
+        """Yield the training and validation indices of each fold.
+
+        Parameters
+        ----------
+        X : FeatureMatrix
+            Feature matrix of shape (n_samples, n_features).
+        y : ndarray
+            Targets of shape (n_samples,).
+
+        Yields
+        ------
+        train_idx : ndarray
+            Indices of the training samples of the fold.
+        val_idx : ndarray
+            Indices of the validation samples of the fold.
+        """
+
+
+class KFold(_BaseKFold):
     """Split samples into consecutive train and validation folds.
 
     .. versionadded:: 0.8.0
@@ -168,47 +267,20 @@ class KFold:
     random_state : int or None
         The seed of the shuffling, as given.
 
+    Raises
+    ------
+    InvalidParameterError
+        If n_splits is not an integer of at least 2, shuffle is not a bool, or
+        random_state is not None and is not a non-negative integer.
+
     Notes
     -----
     The folds are not stratified: a fold does not keep the proportions of the
-    classes. When the labels are sorted by class, use ``shuffle=True``, because
+    classes. For a classifier, ``StratifiedKFold`` does. When the labels are
+    sorted by class and ``KFold`` is used, set ``shuffle=True``, because
     otherwise a training set can miss a whole class. The first
     ``n_samples % n_splits`` folds have one sample more than the others.
     """
-
-    def __init__(
-        self,
-        n_splits: int = 5,
-        *,
-        shuffle: bool = False,
-        random_state: int | None = None,
-    ) -> None:
-        """Create a K-fold splitter.
-
-        Parameters
-        ----------
-        n_splits : int, optional
-            Number of folds, at least 2. Defaults to 5.
-        shuffle : bool, optional
-            Whether to shuffle the samples before dividing them into folds.
-            Defaults to False.
-        random_state : int or None, optional
-            Non-negative seed of the shuffling. Defaults to None.
-
-        Raises
-        ------
-        InvalidParameterError
-            If n_splits is not an integer of at least 2, shuffle is not a bool,
-            or random_state is not None and is not a non-negative integer.
-        """
-        check_integer("n_splits", n_splits, minimum=2)
-        check_bool("shuffle", shuffle)
-        if random_state is not None:
-            check_integer("random_state", random_state, minimum=0)
-
-        self.n_splits = n_splits
-        self.shuffle = shuffle
-        self.random_state = random_state
 
     def split(
         self, X: FeatureMatrix, y: npt.NDArray[Any] | None = None
@@ -243,16 +315,8 @@ class KFold:
         ``split`` is a generator, so the errors above are raised when the first
         fold is requested, not when ``split`` is called.
         """
+        self._check_split_inputs(X, y)
         n_samples = X.shape[0]
-        if y is not None and y.shape[0] != n_samples:
-            raise ShapeMismatchError(
-                "Found input variables with inconsistent numbers of samples: "
-                f"[{n_samples}, {y.shape[0]}]"
-            )
-        if self.n_splits > n_samples:
-            raise InvalidParameterError(
-                f"n_splits={self.n_splits} is greater than the number of samples, {n_samples}."
-            )
 
         # The type is set, because the default integer is 32 bit on Windows with NumPy 1.x.
         indices = np.arange(n_samples, dtype=np.intp)
@@ -266,3 +330,138 @@ class KFold:
             is_train = np.ones(n_samples, dtype=np.bool_)
             is_train[val_idx] = False
             yield np.flatnonzero(is_train), val_idx
+
+
+class StratifiedKFold(_BaseKFold):
+    """Split samples into folds that keep the proportions of the classes.
+
+    .. versionadded:: 0.9.0
+
+    As in ``KFold``, the samples are divided into ``n_splits`` groups, the
+    folds, and ``split`` yields one pair of index arrays per fold: the fold is
+    the validation set and the other folds together are the training set. The
+    difference is that each class is divided among the folds on its own, so
+    every fold has about the same share of each class as the whole data. The
+    classes that ``KFold`` can leave out of a validation set, or even of a
+    training set, are present in all of them.
+
+    ``StratifiedKFold`` only gives the indices. Fitting a model on them and
+    scoring it is what ``cross_val_score`` does.
+
+    Parameters
+    ----------
+    n_splits : int, optional
+        Number of folds, at least 2. It must not be greater than the number of
+        samples in the smallest class, which ``split`` checks.
+    shuffle : bool, optional
+        Whether to shuffle the samples of each class before they are divided
+        among the folds. If False, the samples of a class are divided in their
+        original order, in consecutive blocks.
+    random_state : int or None, optional
+        Non-negative seed of the generator that shuffles the samples. It has an
+        effect only when ``shuffle`` is True. If None, every call of ``split``
+        shuffles differently.
+
+    Attributes
+    ----------
+    n_splits : int
+        The number of folds, as given.
+    shuffle : bool
+        Whether the samples are shuffled, as given.
+    random_state : int or None
+        The seed of the shuffling, as given.
+
+    Raises
+    ------
+    InvalidParameterError
+        If n_splits is not an integer of at least 2, shuffle is not a bool, or
+        random_state is not None and is not a non-negative integer.
+
+    Notes
+    -----
+    The folds differ in size by at most one sample, and so do the numbers of
+    samples of one class in different folds. To get both, the labels are sorted
+    by class and dealt to the folds in turn: the fold ``i`` takes the positions
+    ``i``, ``i + n_splits``, ``i + 2 * n_splits`` and so on, which is a
+    systematic selection of the sorted list. The number of labels of each class
+    that the fold takes is the share of that class in the fold. Which samples of
+    the class go to the fold is then decided by their original order, or by the
+    shuffling. Which folds get the extra sample of a class changes from class to
+    class, so the extra samples do not collect in the first folds.
+
+    The samples of the smallest class must be at least ``n_splits``, otherwise
+    a fold would have none of them.
+    """
+
+    def split(
+        self, X: FeatureMatrix, y: ClassificationTarget
+    ) -> Iterator[tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]]:
+        """Yield the training and validation indices of each fold.
+
+        Parameters
+        ----------
+        X : FeatureMatrix
+            Feature matrix of shape (n_samples, n_features). Only its number of
+            samples is used.
+        y : ClassificationTarget
+            Class labels of shape (n_samples,), integers. The folds keep the
+            proportions of these classes.
+
+        Yields
+        ------
+        train_idx : ndarray
+            Indices of the training samples of the fold, in increasing order.
+        val_idx : ndarray
+            Indices of the validation samples of the fold, in increasing order.
+
+        Raises
+        ------
+        InvalidParameterError
+            If n_splits is greater than the number of samples, or greater than
+            the number of samples in the smallest class.
+        ShapeMismatchError
+            If X and y have a different number of samples.
+        ValueError
+            If y is not a 1D array.
+        TypeError
+            If y does not have an integer dtype.
+
+        Notes
+        -----
+        ``split`` is a generator, so the errors above are raised when the first
+        fold is requested, not when ``split`` is called.
+        """
+        self._validate_y_label(y)
+        self._check_split_inputs(X, y)
+
+        _, labels = np.unique(y, return_inverse=True)
+        class_sizes = np.bincount(labels)
+        n_classes = class_sizes.size
+        if class_sizes.min() < self.n_splits:
+            raise InvalidParameterError(
+                f"n_splits={self.n_splits} is greater than the number of samples "
+                f"in the smallest class, {class_sizes.min()}."
+            )
+
+        # Walking the labels sorted by class and dealing them to the folds in turn gives each
+        # fold its share of every class, and the folds differ in size by at most one sample.
+        sorted_labels = np.repeat(np.arange(n_classes), class_sizes)
+        share = np.array(
+            [
+                np.bincount(sorted_labels[i :: self.n_splits], minlength=n_classes)
+                for i in range(self.n_splits)
+            ]
+        )
+
+        rng = np.random.default_rng(self.random_state)
+        fold_of = np.empty(y.shape[0], dtype=np.intp)
+        for label in range(n_classes):
+            members = np.flatnonzero(labels == label)
+            if self.shuffle:
+                rng.shuffle(members)
+            pieces = np.split(members, np.cumsum(share[:, label])[:-1])
+            for fold, piece in enumerate(pieces):
+                fold_of[piece] = fold
+
+        for fold in range(self.n_splits):
+            yield np.flatnonzero(fold_of != fold), np.flatnonzero(fold_of == fold)
