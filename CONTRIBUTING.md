@@ -269,6 +269,10 @@ def _validate_params(self) -> None:
 - The class docstring is the single source of truth for the parameters, so `__init__` is not
   documented separately. It holds the math derivation, `Parameters`, `Attributes` and a
   `.. note::`.
+- Do not write the default value of a parameter in its description. Sphinx adds "default: X" from
+  the signature, so a sentence such as "Defaults to 5." would show the value twice and could
+  disagree with the signature later. Say what the value means when that is not obvious, for
+  example what `None` does.
 - Concrete public models also get a `.. plot::` demo. Abstract bases do not.
 - Version markers: a class that is added, changed or deprecated from now on gets
   `.. versionadded:: X.Y.Z`, `.. versionchanged:: X.Y.Z` or `.. deprecated:: X.Y.Z` in its
