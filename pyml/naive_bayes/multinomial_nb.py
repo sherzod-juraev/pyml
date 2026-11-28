@@ -107,7 +107,7 @@ class MultinomialNB(_NaiveBayesBase):
         ----------
         alpha : float, optional
             Additive (Laplace) smoothing parameter; must be
-            non-negative and finite. Defaults to 1.0.
+            non-negative and finite.
         """
         super().__init__()
         self.alpha: float = alpha

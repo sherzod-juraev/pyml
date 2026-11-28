@@ -132,16 +132,16 @@ class Lasso(_LinearModelBase):
         Parameters
         ----------
         learning_rate : float, optional
-            Step size for each gradient descent update. Defaults to 0.01.
+            Step size for each gradient descent update.
         max_iter : int, optional
-            Maximum number of gradient descent iterations. Defaults to 1000.
+            Maximum number of gradient descent iterations.
         tol : float, optional
             Minimum absolute change in loss between consecutive iterations
-            required to continue optimizing. Defaults to 1e-4.
+            required to continue optimizing.
         fit_intercept : bool, optional
-            Whether to fit an intercept term b. Defaults to True.
+            Whether to fit an intercept term b.
         alpha : float, optional
-            Regularization strength; must be non-negative. Defaults to 1.0.
+            Regularization strength; must be non-negative.
         """
         super().__init__(
             learning_rate=learning_rate, max_iter=max_iter, tol=tol, fit_intercept=fit_intercept

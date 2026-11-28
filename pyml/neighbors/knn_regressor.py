@@ -98,12 +98,10 @@ class KNNRegressor(Regressor):
         ----------
         n_neighbors : int, optional
             Number of nearest neighbors to use; must be at least 1.
-            Defaults to 5.
         metric : {"euclidean", "chebyshev", "cityblock"}, optional
-            Distance metric used to find neighbors. Defaults to "euclidean".
+            Distance metric used to find neighbors.
         weights : {"uniform", "distance"}, optional
             How neighbors are weighted when averaging their targets.
-            Defaults to "uniform".
         """
         super().__init__()
         self.n_neighbors: int = n_neighbors

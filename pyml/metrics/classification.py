@@ -158,7 +158,7 @@ def precision_score(
     y_pred : ClassificationTarget
         Predicted class labels.
     average : {"macro", "micro", "weighted"}, optional
-        Averaging method across classes. Defaults to "weighted".
+        Averaging method across classes.
 
     Returns
     -------
@@ -217,7 +217,7 @@ def recall_score(
     y_pred : ClassificationTarget
         Predicted class labels.
     average : {"macro", "micro", "weighted"}, optional
-        Averaging method across classes. Defaults to "weighted".
+        Averaging method across classes.
 
     Returns
     -------
@@ -277,7 +277,7 @@ def f1_score(
     y_pred : ClassificationTarget
         Predicted class labels.
     average : {"macro", "micro", "weighted"}, optional
-        Averaging method across classes. Defaults to "weighted".
+        Averaging method across classes.
 
     Returns
     -------

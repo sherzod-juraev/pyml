@@ -42,14 +42,12 @@ def cross_val_score(
         The folds. An integer ``k`` means ``KFold(k)``, which does not shuffle.
         Pass a ``KFold`` to shuffle or to set ``random_state``, or a
         ``StratifiedKFold`` to keep the proportions of the classes in every
-        fold. Any object with ``n_splits`` and ``split(X, y)`` works. Defaults
-        to 5.
+        fold. Any object with ``n_splits`` and ``split(X, y)`` works.
     scoring : callable or None, optional
         A function ``scoring(estimator, X_val, y_val)`` that returns a float. It
         is called with the copy fitted on the training part and with the
         validation part. If None, the ``score`` method of the estimator is used,
         that is :math:`R^2` for a regressor and the accuracy for a classifier.
-        Defaults to None.
 
     Returns
     -------

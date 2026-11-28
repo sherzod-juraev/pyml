@@ -112,11 +112,10 @@ class KNNClassifier(Classifier):
         ----------
         n_neighbors : int, optional
             Number of nearest neighbors to use; must be at least 1.
-            Defaults to 5.
         metric : {"euclidean", "chebyshev", "cityblock"}, optional
-            Distance metric used to find neighbors. Defaults to "euclidean".
+            Distance metric used to find neighbors.
         weights : {"uniform", "distance"}, optional
-            How neighbors are weighted when voting. Defaults to "uniform".
+            How neighbors are weighted when voting.
         """
         super().__init__()
         self.n_neighbors: int = n_neighbors
