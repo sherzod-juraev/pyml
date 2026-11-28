@@ -14,7 +14,7 @@ import pytest
 from pyml.core.base.estimator import BaseEstimator
 from pyml.core.exceptions import InvalidParameterError, ShapeMismatchError
 from pyml.linear_model import LinearRegression, LogisticRegression, Ridge
-from pyml.model_selection import KFold, cross_val_score
+from pyml.model_selection import KFold, StratifiedKFold, cross_val_score
 from pyml.pipeline import Pipeline
 from pyml.preprocessing import StandardScaler
 
@@ -36,6 +36,37 @@ class _Counter(BaseEstimator):
 
     def score(self, X, y):
         return float(X.shape[0]) + self.offset
+
+
+class _TrainClasses(BaseEstimator):
+    """Scores a validation part with the number of classes it was fitted on."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+    def fit(self, X, y):
+        self.n_classes_ = np.unique(y).size
+        self.is_fitted_ = True
+        return self
+
+    def predict(self, X):
+        return np.zeros(X.shape[0])
+
+    def score(self, X, y):
+        return float(self.n_classes_)
+
+
+class _TwoBlocks:
+    """A splitter that is not from pyml: the first 10 samples, then the rest."""
+
+    n_splits = 2
+
+    def split(self, X, y):
+        n_samples = X.shape[0]
+        first = np.arange(10)
+        rest = np.arange(10, n_samples)
+        yield rest, first
+        yield first, rest
 
 
 class _Failing(BaseEstimator):
@@ -132,6 +163,40 @@ class TestCv:
         second = cross_val_score(Ridge(), X, y, cv=cv)
 
         assert np.array_equal(first, second)
+
+    def test_a_stratified_kfold_gives_its_folds(self, rng):
+        y = np.repeat([0, 1], 30)
+        X = rng.uniform(size=(60, 2))
+
+        by_kfold = cross_val_score(_TrainClasses(), X, y, cv=KFold(2))
+        by_stratified = cross_val_score(_TrainClasses(), X, y, cv=StratifiedKFold(2))
+
+        assert np.array_equal(by_kfold, [1.0, 1.0])
+        assert np.array_equal(by_stratified, [2.0, 2.0])
+
+    def test_a_stratified_kfold_with_a_seed_gives_the_same_scores_every_time(self, two_blobs):
+        X, y = two_blobs(n_per_class=30, center=0.5, scale=1.0)
+        cv = StratifiedKFold(4, shuffle=True, random_state=1)
+
+        first = cross_val_score(LogisticRegression(), X, y, cv=cv)
+        second = cross_val_score(LogisticRegression(), X, y, cv=cv)
+
+        assert np.array_equal(first, second)
+
+    def test_any_object_with_n_splits_and_split_is_a_valid_cv(self, rng):
+        X = rng.uniform(size=(30, 2))
+        y = rng.uniform(size=30)
+
+        scores = cross_val_score(_Counter(), X, y, cv=_TwoBlocks())
+
+        assert np.array_equal(scores, [10.0, 20.0])
+
+    def test_rejects_more_stratified_folds_than_the_smallest_class_has_samples(self, rng):
+        X = rng.uniform(size=(10, 2))
+        y = np.repeat([0, 1], [3, 7])
+
+        with pytest.raises(InvalidParameterError, match="smallest class"):
+            cross_val_score(Ridge(), X, y, cv=StratifiedKFold(5))
 
     @pytest.mark.parametrize("cv", [1, 0, 2.5, "3", None])
     def test_rejects_an_invalid_cv(self, noisy_data, cv):

@@ -8,8 +8,10 @@ only looks for the methods by name and does not compare their signatures, so
 mypy stays the judge of the signatures.
 """
 
+from collections.abc import Iterator
 from typing import Any, Protocol, Self, runtime_checkable
 
+import numpy as np
 import numpy.typing as npt
 
 from .dtypes import FeatureMatrix
@@ -283,4 +285,41 @@ class SupportsPredictProba(SupportsParams, Protocol):
             depends on the estimator: a decision tree returns one column per
             class, while a logistic model returns only the probability of the
             positive class.
+        """
+
+
+@runtime_checkable
+class SplitterLike(Protocol):
+    """A splitter that divides the samples into training and validation folds.
+
+    .. versionadded:: 0.9.0
+
+    Matches ``KFold`` and ``StratifiedKFold``. ``cross_val_score`` needs only the
+    two members below, so any object that has them can be passed as its ``cv``.
+    The ``isinstance`` check looks for the members by name and does not compare
+    their signatures, like the checks of the other protocols of this module.
+    """
+
+    @property
+    def n_splits(self) -> int:
+        """The number of folds, which is the number of pairs ``split`` yields."""
+
+    def split(
+        self, X: npt.NDArray[Any], y: npt.NDArray[Any], /
+    ) -> Iterator[tuple[npt.NDArray[np.intp], npt.NDArray[np.intp]]]:
+        """Yield the training and validation indices of each fold.
+
+        Parameters
+        ----------
+        X : numpy.ndarray
+            Feature matrix of shape (n_samples, n_features).
+        y : numpy.ndarray
+            Targets of shape (n_samples,).
+
+        Yields
+        ------
+        train_idx : numpy.ndarray
+            Indices of the training samples of the fold.
+        val_idx : numpy.ndarray
+            Indices of the validation samples of the fold.
         """

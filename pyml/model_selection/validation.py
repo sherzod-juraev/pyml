@@ -8,7 +8,7 @@ import numpy.typing as npt
 
 from ..core.clone import clone
 from ..core.dtypes import FeatureMatrix
-from ..core.protocols import SupervisedLike
+from ..core.protocols import SplitterLike, SupervisedLike
 from .split import KFold
 
 
@@ -17,7 +17,7 @@ def cross_val_score(
     X: FeatureMatrix,
     y: npt.NDArray[Any],
     *,
-    cv: int | KFold = 5,
+    cv: int | SplitterLike = 5,
     scoring: Callable[[SupervisedLike, FeatureMatrix, npt.NDArray[Any]], float] | None = None,
 ) -> npt.NDArray[np.float64]:
     """Evaluate an estimator by cross-validation.
@@ -38,9 +38,12 @@ def cross_val_score(
         Feature matrix of shape (n_samples, n_features).
     y : ndarray
         Targets of shape (n_samples,).
-    cv : int or KFold, optional
+    cv : int or SplitterLike, optional
         The folds. An integer ``k`` means ``KFold(k)``, which does not shuffle.
-        Pass a ``KFold`` to shuffle or to set ``random_state``. Defaults to 5.
+        Pass a ``KFold`` to shuffle or to set ``random_state``, or a
+        ``StratifiedKFold`` to keep the proportions of the classes in every
+        fold. Any object with ``n_splits`` and ``split(X, y)`` works. Defaults
+        to 5.
     scoring : callable or None, optional
         A function ``scoring(estimator, X_val, y_val)`` that returns a float. It
         is called with the copy fitted on the training part and with the
@@ -56,8 +59,9 @@ def cross_val_score(
     Raises
     ------
     InvalidParameterError
-        If ``cv`` is not an integer of at least 2 or a ``KFold``, or asks for
-        more folds than there are samples.
+        If ``cv`` is an integer smaller than 2, or asks for more folds than
+        there are samples (or, for ``StratifiedKFold``, than there are samples
+        in the smallest class).
     ShapeMismatchError
         If X and y have a different number of samples. Errors that ``fit`` or
         ``score`` of the estimator raise are not caught.
@@ -68,10 +72,12 @@ def cross_val_score(
     as it is, so one that returns an error, such as the mean squared error,
     gives values where lower is better. The sign is not changed.
 
-    When the labels are sorted by class, pass ``KFold(k, shuffle=True,
-    random_state=...)``, because the folds are not stratified.
+    The folds of ``KFold`` are not stratified. For a classifier, pass a
+    ``StratifiedKFold``, so that every fold has the proportions of the classes
+    of the whole data. When the labels are sorted by class and ``KFold`` is
+    used, pass ``KFold(k, shuffle=True, random_state=...)``.
     """
-    folds = cv if isinstance(cv, KFold) else KFold(cv)
+    folds = cv if isinstance(cv, SplitterLike) else KFold(cv)
 
     scores = np.empty(folds.n_splits, dtype=np.float64)
     for i, (train_idx, val_idx) in enumerate(folds.split(X, y)):

@@ -13,6 +13,7 @@ from pyml.cluster import DBSCAN, KMeans
 from pyml.core.protocols import (
     ClustererLike,
     PredictableClustererLike,
+    SplitterLike,
     SupervisedLike,
     SupportsParams,
     SupportsPredictProba,
@@ -20,6 +21,7 @@ from pyml.core.protocols import (
 )
 from pyml.ensemble import RandomForestClassifier, RandomForestRegressor
 from pyml.linear_model import LinearRegression, LogisticRegression, Ridge
+from pyml.model_selection import KFold, StratifiedKFold
 from pyml.neighbors import KNNClassifier, KNNRegressor
 from pyml.preprocessing import MinMaxScaler, RobustScaler, StandardScaler
 from pyml.tree import DecisionTreeClassifier, DecisionTreeRegressor
@@ -39,6 +41,13 @@ class _WrongSignatures:
 
     def transform(self):
         return None
+
+
+class _OnlySplit:
+    """Has split but no n_splits, so it is not a splitter."""
+
+    def split(self, X, y):
+        return iter(())
 
 
 class TestSupportsParams:
@@ -132,6 +141,16 @@ class TestSupportsPredictProba:
             assert model.predict_proba(X).shape[0] == 40
 
 
+class TestSplitterLike:
+    def test_the_splitters_give_their_folds_through_the_protocol(self, two_blobs):
+        X, y = two_blobs(n_per_class=10)
+        splitters: list[SplitterLike] = [KFold(4), StratifiedKFold(4)]
+
+        for splitter in splitters:
+            assert splitter.n_splits == 4
+            assert len(list(splitter.split(X, y))) == 4
+
+
 class TestMismatches:
     def test_knn_classifier_does_not_match_supports_predict_proba(self):
         model: SupportsPredictProba = KNNClassifier()  # type: ignore[assignment]
@@ -153,6 +172,11 @@ class TestMismatches:
 
         assert not hasattr(model, "predict")
 
+    def test_estimator_does_not_match_splitter_like(self):
+        model: SplitterLike = Ridge()  # type: ignore[assignment]
+
+        assert not hasattr(model, "split")
+
 
 class TestRuntimeCheck:
     def test_isinstance_accepts_estimators_that_have_the_methods(self):
@@ -162,6 +186,15 @@ class TestRuntimeCheck:
         assert isinstance(KMeans(n_clusters=2), PredictableClustererLike)
         assert isinstance(DBSCAN(), ClustererLike)
         assert isinstance(LogisticRegression(), SupportsPredictProba)
+
+    def test_isinstance_accepts_both_splitters(self):
+        assert isinstance(KFold(3), SplitterLike)
+        assert isinstance(StratifiedKFold(3), SplitterLike)
+
+    def test_isinstance_rejects_what_lacks_a_member_of_splitter_like(self):
+        assert not isinstance(Ridge(), SplitterLike)
+        assert not isinstance(object(), SplitterLike)
+        assert not isinstance(_OnlySplit(), SplitterLike)
 
     def test_every_estimator_matches_supports_params(self):
         estimators = [
