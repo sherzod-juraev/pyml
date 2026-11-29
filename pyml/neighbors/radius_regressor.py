@@ -58,10 +58,11 @@ class RadiusNeighborsRegressor(Regressor):
 
     .. note::
         Because the number of neighbors per query point is not fixed,
-        prediction cannot be fully vectorized the way KNNRegressor's can
-        — each query point is processed individually. This makes
-        RadiusNeighborsRegressor slower than KNNRegressor for large
-        numbers of queries.
+        prediction cannot be fully vectorized the way KNNRegressor's can.
+        The distances of a block of query points are computed at once, but
+        the neighbors of each query point are then picked and averaged in a
+        loop over the query points. This makes RadiusNeighborsRegressor
+        slower than KNNRegressor for large numbers of queries.
 
     .. note::
         Choosing an appropriate radius depends heavily on the scale and

@@ -49,11 +49,12 @@ class DecisionTreeRegressor(_DecisionTreeBase, Regressor):
 
 
     .. note::
-        Splitting is exhaustive: every unique value of every candidate
-        feature is tried as a threshold. This scales as
-        O(n_candidates x n_samples^2) per node, so very large datasets or
-        deep trees can be slow to fit. A smaller max_features makes each
-        node proportionally cheaper.
+        Splitting is exhaustive: for every candidate feature, the point
+        halfway between each two distinct consecutive values is tried as a
+        threshold. The samples are sorted by the feature once per node and
+        the impurity of every threshold comes from cumulative sums, so very
+        large datasets or deep trees can still be slow to fit. A smaller
+        max_features makes each node proportionally cheaper.
 
     .. plot::
 
