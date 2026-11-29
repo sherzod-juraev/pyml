@@ -60,7 +60,9 @@ class RadiusNeighborsClassifier(Classifier):
     .. note::
         Because the number of neighbors per query point is not fixed,
         prediction cannot be fully vectorized the way KNNClassifier's
-        can — each query point is processed individually. This makes
+        can. The distances of a block of query points are computed at once,
+        but the neighbors of each query point are then picked and voted on
+        in a loop over the query points. This makes
         RadiusNeighborsClassifier slower than KNNClassifier for large
         numbers of queries.
 

@@ -138,10 +138,11 @@ class _DecisionTreeBase(ABC):
 
 
     .. note::
-        Splitting is exhaustive: every unique value of every candidate
-        feature is tried as a threshold. This is simple and exact, but
-        scales as O(n_candidates x n_samples^2) per node, since each
-        candidate split recomputes impurity over its full subset.
+        Splitting is exhaustive: for every candidate feature, the point
+        halfway between each two distinct consecutive values is tried as a
+        threshold. This is exact, and cheap for each threshold: the samples
+        are sorted by the feature once per node, and the impurity of all its
+        thresholds comes from cumulative sums.
     """
 
     def __init__(
