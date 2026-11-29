@@ -8,7 +8,7 @@ from scipy.spatial.distance import cdist
 from ..core.base import Regressor
 from ..core.dtypes import FeatureMatrix, RegressionTarget
 from ..core.exceptions import NoNeighborsError
-from ..core.param_checks import DISTANCE_METRICS, check_choice, check_positive
+from ..core.validation.param_checks import DISTANCE_METRICS, check_choice, check_positive
 
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 

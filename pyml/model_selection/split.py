@@ -7,10 +7,10 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from ..core.base.validation import DataValidatorMixin
 from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 from ..core.exceptions import InvalidParameterError, ShapeMismatchError
-from ..core.param_checks import check_bool, check_integer
+from ..core.validation.data_validator import DataValidatorMixin
+from ..core.validation.param_checks import check_bool, check_integer
 
 
 def _validate_inputs(

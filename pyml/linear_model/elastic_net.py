@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from ..core.param_checks import check_in_range, check_non_negative
+from ..core.validation.param_checks import check_in_range, check_non_negative
 from ._linear_base import _FloatArray, _LinearModelBase
 
 

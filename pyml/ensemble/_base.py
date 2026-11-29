@@ -16,8 +16,8 @@ import numpy as np
 
 from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 from ..core.exceptions import InvalidParameterError
-from ..core.param_checks import check_bool, check_choice, check_integer
 from ..core.protocols import _ForestTree
+from ..core.validation.param_checks import check_bool, check_choice, check_integer
 
 _MaxFeatures = Literal["sqrt"]
 """Names accepted by max_features besides an int or None."""

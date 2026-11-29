@@ -17,7 +17,7 @@ import numpy.typing as npt
 
 from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 from ..core.exceptions import InvalidParameterError
-from ..core.param_checks import check_integer, check_non_negative
+from ..core.validation.param_checks import check_integer, check_non_negative
 
 _FloatArray = npt.NDArray[np.floating[Any]]
 

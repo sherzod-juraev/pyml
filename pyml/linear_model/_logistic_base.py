@@ -16,7 +16,7 @@ import numpy.typing as npt
 
 from ..core.base import Classifier
 from ..core.dtypes import ClassificationTarget, FeatureMatrix
-from ..core.param_checks import check_integer, check_non_negative, check_positive
+from ..core.validation.param_checks import check_integer, check_non_negative, check_positive
 
 _FloatArray = npt.NDArray[np.floating[Any]]
 

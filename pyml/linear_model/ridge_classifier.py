@@ -1,6 +1,6 @@
 """Ridge classifier (L2-regularized logistic regression)."""
 
-from ..core.param_checks import check_non_negative
+from ..core.validation.param_checks import check_non_negative
 from ._logistic_base import _FloatArray, _LogisticRegressionBase
 
 

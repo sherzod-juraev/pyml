@@ -12,8 +12,8 @@ from abc import ABC, abstractmethod
 from typing import Self
 
 from ..dtypes import ClusterLabels, FeatureMatrix
+from ..validation.data_validator import DataValidatorMixin
 from .estimator import BaseEstimator
-from .validation import DataValidatorMixin
 
 
 class Clusterer(ABC, BaseEstimator, DataValidatorMixin):

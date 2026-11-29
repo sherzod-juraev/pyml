@@ -11,8 +11,8 @@ from typing import Self
 
 from ...metrics import accuracy_score
 from ..dtypes import ClassificationTarget, FeatureMatrix
+from ..validation.data_validator import DataValidatorMixin
 from .estimator import BaseEstimator
-from .validation import DataValidatorMixin
 
 
 class Classifier(ABC, BaseEstimator, DataValidatorMixin):

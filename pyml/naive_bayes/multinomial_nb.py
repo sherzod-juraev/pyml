@@ -5,7 +5,7 @@ from typing import Any, cast
 import numpy as np
 
 from ..core.dtypes import FeatureMatrix
-from ..core.param_checks import check_non_negative
+from ..core.validation.param_checks import check_non_negative
 from ._base import _FloatArray, _NaiveBayesBase
 
 

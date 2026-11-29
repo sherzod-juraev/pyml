@@ -9,7 +9,7 @@ from scipy.stats import mode
 from ..core.base import Classifier
 from ..core.dtypes import ClassificationTarget, FeatureMatrix
 from ..core.exceptions import InvalidParameterError
-from ..core.param_checks import DISTANCE_METRICS, check_choice, check_integer
+from ..core.validation.param_checks import DISTANCE_METRICS, check_choice, check_integer
 
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 

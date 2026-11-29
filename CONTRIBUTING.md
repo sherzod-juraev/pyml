@@ -226,7 +226,7 @@ first, so it runs every script each time.
 
 ### Validating hyper-parameters
 
-`DataValidatorMixin` (`pyml/core/base/validation.py`) defines a no-op hook,
+`DataValidatorMixin` (`pyml/core/validation/data_validator.py`) defines a no-op hook,
 `_validate_params(self) -> None`. The `fit` of every family base class (`Regressor`,
 `Classifier`, `Transformer`, `Clusterer`) calls it as its first line, before the data is
 checked and before any state is stored. A model with hyper-parameters overrides the hook:
@@ -240,11 +240,11 @@ def _validate_params(self) -> None:
 ```
 
 - **Where a check comes from.** A check that several models can use lives in
-  `pyml/core/param_checks.py`: `check_positive`, `check_non_negative`, `check_at_least`,
-  `check_in_range`, `check_choice`, `check_integer` and the `DISTANCE_METRICS` tuple. Import them with
-  `from ..core.param_checks import ...`. A check that only one model needs is written directly
-  in that model's hook, with `raise InvalidParameterError(...)`. If a second model needs the
-  same check, move it to `param_checks.py` together with its tests.
+  `pyml/core/validation/param_checks.py`: `check_positive`, `check_non_negative`, `check_at_least`,
+  `check_in_range`, `check_choice`, `check_integer` and the `DISTANCE_METRICS` tuple. Import them
+  with `from ..core.validation.param_checks import ...`. A check that only one model needs is
+  written directly in that model's hook, with `raise InvalidParameterError(...)`. If a second model
+  needs the same check, move it to `param_checks.py` together with its tests.
 - **What goes in the hook.** Only checks that do not need the data, such as the range of a
   parameter or the choice between fixed options. They are written so that NaN is rejected
   (`not x >= 0`, never `x < 0`). A check that needs the data, such as `n_clusters` against
@@ -316,7 +316,7 @@ Where the tests for validation go:
 | An invalid value is rejected, before the data, state kept   | the model's `invalid` list in `tests/registry.py`  |
 | The message names the parameter, boundary values accepted   | `TestValidateParams` in the model's test file      |
 | A check that needs the data (`n_clusters > n_samples`)      | `TestFit` in the model's test file                 |
-| A new helper in `param_checks.py`                           | `tests/core/test_param_checks.py`                  |
+| A new helper in `param_checks.py`                           | `tests/core/validation/test_param_checks.py`       |
 | The hook in a family base class                             | `tests/core/base/test_<family>.py`                 |
 
 Do not repeat in `TestValidateParams` what the registry already proves.
@@ -388,7 +388,7 @@ Each release has its own page, `docs/source/changelog/X.Y.Z.rst`, listed in the 
 2. Implement it in `pyml/<family>/` with a lazy-loading `__init__.py` and `__init__.pyi`.
 3. If the model has hyper-parameters, override `_validate_params` as described in
    [Validating hyper-parameters](#validating-hyper-parameters). Reuse a helper from
-   `pyml/core/param_checks.py` when one fits.
+   `pyml/core/validation/param_checks.py` when one fits.
 4. Write the docstrings following the conventions above.
 5. Write the tests in `tests/<family>/`: add the model to `tests/registry.py` with its defaults
    and its invalid parameter sets, and add a `TestValidateParams` class only for what the

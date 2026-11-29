@@ -11,8 +11,8 @@ from abc import ABC, abstractmethod
 from typing import Self
 
 from ..dtypes import FeatureMatrix
+from ..validation.data_validator import DataValidatorMixin
 from .estimator import BaseEstimator
-from .validation import DataValidatorMixin
 
 
 class Transformer(ABC, BaseEstimator, DataValidatorMixin):

@@ -14,7 +14,7 @@ import numpy.typing as npt
 
 from ..core.base import Regressor
 from ..core.dtypes import FeatureMatrix, RegressionTarget
-from ..core.param_checks import check_integer, check_non_negative, check_positive
+from ..core.validation.param_checks import check_integer, check_non_negative, check_positive
 from ..metrics.regression import _mean_squared_error
 
 _FloatArray = npt.NDArray[np.floating[Any]]
