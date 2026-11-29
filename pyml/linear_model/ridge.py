@@ -1,6 +1,6 @@
 """Ridge regression (L2-regularized linear regression)."""
 
-from ..core.param_checks import check_non_negative
+from ..core.validation.param_checks import check_non_negative
 from ._linear_base import _FloatArray, _LinearModelBase
 
 

@@ -11,7 +11,7 @@ from collections.abc import Collection
 
 import numpy as np
 
-from .exceptions import InvalidParameterError
+from ..exceptions import InvalidParameterError
 
 DISTANCE_METRICS: tuple[str, ...] = ("euclidean", "cityblock", "chebyshev")
 """Distance metrics supported by the neighbors models and DBSCAN."""

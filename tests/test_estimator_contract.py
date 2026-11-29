@@ -18,8 +18,8 @@ import pytest
 
 import pyml
 from pyml.core.base.estimator import BaseEstimator
-from pyml.core.base.validation import DataValidatorMixin
 from pyml.core.exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
+from pyml.core.validation.data_validator import DataValidatorMixin
 from pyml.pipeline import Pipeline
 from tests.registry import ENTRIES, Entry, by_family, ids
 

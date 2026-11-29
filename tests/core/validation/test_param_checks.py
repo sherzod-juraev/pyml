@@ -1,11 +1,11 @@
-"""Tests for the shared hyper-parameter checks in pyml.core.param_checks."""
+"""Tests for the shared hyper-parameter checks in pyml.core.validation.param_checks."""
 
 import numpy as np
 import pytest
 from scipy.spatial.distance import cdist
 
 from pyml.core.exceptions import InvalidParameterError, ValidationError
-from pyml.core.param_checks import (
+from pyml.core.validation.param_checks import (
     DISTANCE_METRICS,
     check_at_least,
     check_bool,

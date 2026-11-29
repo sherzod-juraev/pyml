@@ -8,7 +8,7 @@ from scipy.spatial.distance import cdist
 from ..core.base import PredictableClusterer
 from ..core.dtypes import ClusterLabels, FeatureMatrix
 from ..core.exceptions import InvalidParameterError
-from ..core.param_checks import check_integer, check_non_negative
+from ..core.validation.param_checks import check_integer, check_non_negative
 
 _CHUNK_SIZE = 4096
 

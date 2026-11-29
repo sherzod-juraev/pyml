@@ -59,6 +59,7 @@ class TestDiscovery:
         names = {module.__name__ for module in PACKAGES}
 
         assert {"pyml", "pyml.core", "pyml.core.base", "pyml.core.exceptions"} <= names
+        assert "pyml.core.validation" in names
         assert {"pyml.linear_model", "pyml.tree"} <= names
 
 

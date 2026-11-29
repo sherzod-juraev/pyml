@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from pyml.core.base.validation import DataValidatorMixin
 from pyml.core.exceptions import InvalidParameterError, ShapeMismatchError
+from pyml.core.validation.data_validator import DataValidatorMixin
 
 
 class _Validator(DataValidatorMixin):

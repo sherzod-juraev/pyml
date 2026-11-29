@@ -10,8 +10,8 @@ from typing import Self
 
 from ...metrics import r2_score
 from ..dtypes import FeatureMatrix, RegressionTarget
+from ..validation.data_validator import DataValidatorMixin
 from .estimator import BaseEstimator
-from .validation import DataValidatorMixin
 
 
 class Regressor(ABC, BaseEstimator, DataValidatorMixin):
