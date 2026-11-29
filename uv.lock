@@ -1734,6 +1734,7 @@ dev = [
     { name = "pytest-sugar" },
     { name = "ruff" },
     { name = "scipy-stubs" },
+    { name = "sphinx" },
 ]
 dev-bench = [
     { name = "asv" },
@@ -1755,6 +1756,7 @@ dev-test = [
 dev-types = [
     { name = "mypy" },
     { name = "scipy-stubs" },
+    { name = "sphinx" },
 ]
 docs = [
     { name = "autodocsumm" },
@@ -1832,6 +1834,7 @@ dev = [
     { name = "pytest-sugar", specifier = ">=1.0" },
     { name = "ruff", specifier = ">=0.17.5" },
     { name = "scipy-stubs", specifier = ">=1.18.1.1" },
+    { name = "sphinx", specifier = ">=9.1.1" },
 ]
 dev-bench = [{ name = "asv", specifier = ">=0.6.6" }]
 dev-docstring = [{ name = "interrogate", specifier = ">=1.7.0" }]
@@ -1845,6 +1848,7 @@ dev-test = [
 dev-types = [
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "scipy-stubs", specifier = ">=1.18.1.1" },
+    { name = "sphinx", specifier = ">=9.1.1" },
 ]
 docs = [
     { name = "autodocsumm", specifier = ">=0.2.14" },
