@@ -1,14 +1,22 @@
 """K-Means clustering with k-means++ initialization."""
 
+from __future__ import annotations
+
 import warnings
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.spatial.distance import cdist
 
 from ..core.base import PredictableClusterer
-from ..core.dtypes import ClusterLabels, FeatureMatrix
 from ..core.exceptions import InvalidParameterError
-from ..core.validation.param_checks import check_integer, check_non_negative
+from ..core.validation.constraints import Integer, NonNegative, OrNone
+
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    from ..core.dtypes import ClusterLabels, FeatureMatrix
+    from ..core.validation.constraints import Constraint
 
 _CHUNK_SIZE = 4096
 
@@ -107,6 +115,13 @@ class KMeans(PredictableClusterer):
         ax.legend(loc="best")
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "n_clusters": Integer(minimum=1),
+        "max_iter": Integer(minimum=1),
+        "tol": NonNegative(),
+        "random_state": OrNone(Integer(minimum=0)),
+    }
+
     def __init__(
         self,
         n_clusters: int,
@@ -135,23 +150,6 @@ class KMeans(PredictableClusterer):
         self.max_iter: int = max_iter
         self.tol: float = tol
         self.random_state: int | None = random_state
-
-    def _validate_params(self) -> None:
-        """Validate the data-independent hyper-parameters.
-
-        Raises
-        ------
-        InvalidParameterError
-            If n_clusters or max_iter is not an integer of at least 1, tol
-            is negative or NaN, or random_state is not None and is not a
-            non-negative integer.
-        """
-        super()._validate_params()
-        check_integer("n_clusters", self.n_clusters, minimum=1)
-        check_integer("max_iter", self.max_iter, minimum=1)
-        check_non_negative("tol", self.tol)
-        if self.random_state is not None:
-            check_integer("random_state", self.random_state, minimum=0)
 
     def _initialize_centroids(self, X: FeatureMatrix, /) -> None:
         """Choose initial centroids using the k-means++ strategy.

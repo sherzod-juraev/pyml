@@ -1,6 +1,6 @@
 """Public API for pyml's core infrastructure.
 
-Lazily exposes the base, clone, exceptions, dtypes, protocols, and validation submodules so
+Lazily exposes the base, clone, exceptions, dtypes, options, protocols, and validation submodules so
 that importing pyml.core does not eagerly load their contents.
 """
 
@@ -13,6 +13,7 @@ __all__ = [
     "clone",
     "dtypes",
     "exceptions",
+    "options",
     "protocols",
     "validation",
 ]

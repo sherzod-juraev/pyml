@@ -1,9 +1,22 @@
 """Lasso classifier (L1-regularized logistic regression)."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
-from ..core.validation.param_checks import check_non_negative
-from ._logistic_base import _FloatArray, _LogisticRegressionBase
+from ..core.validation.constraints import NonNegative
+from ._logistic_base import _LogisticRegressionBase
+
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    import numpy.typing as npt
+
+    from ..core.validation.constraints import Constraint
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 class LassoClassifier(_LogisticRegressionBase):
@@ -121,6 +134,10 @@ class LassoClassifier(_LogisticRegressionBase):
         ax.legend(loc="best")
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "alpha": NonNegative(finite=True),
+    }
+
     def __init__(
         self,
         learning_rate: float = 0.01,
@@ -170,14 +187,3 @@ class LassoClassifier(_LogisticRegressionBase):
             sign(0) is taken as 0.
         """
         return self.alpha * np.sign(self.coef_)
-
-    def _validate_params(self) -> None:
-        """Validate the shared solver parameters and ``alpha``.
-
-        Raises
-        ------
-        InvalidParameterError
-            If a solver parameter is invalid, or alpha is negative or not finite.
-        """
-        super()._validate_params()
-        check_non_negative("alpha", self.alpha, finite=True)

@@ -8,12 +8,19 @@ to new, previously unseen samples via predict — not all clustering
 algorithms support this (e.g. DBSCAN does not).
 """
 
-from abc import ABC, abstractmethod
-from typing import Self
+from __future__ import annotations
 
-from ..dtypes import ClusterLabels, FeatureMatrix
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
+
 from ..validation.data_validator import DataValidatorMixin
+from ..validation.decorators import validate_hyperparams
 from .estimator import BaseEstimator
+
+if TYPE_CHECKING:
+    from typing import Self
+
+    from ..dtypes import ClusterLabels, FeatureMatrix
 
 
 class Clusterer(ABC, BaseEstimator, DataValidatorMixin):
@@ -40,6 +47,7 @@ class Clusterer(ABC, BaseEstimator, DataValidatorMixin):
             Data to cluster, of shape (n_samples, n_features).
         """
 
+    @validate_hyperparams
     def fit(self, X: FeatureMatrix, /) -> Self:
         """Validate input, fit the clusterer, and mark it as fitted.
 
@@ -62,7 +70,6 @@ class Clusterer(ABC, BaseEstimator, DataValidatorMixin):
         InvalidParameterError
             If a hyper-parameter has an invalid value.
         """
-        self._validate_params()
         self._validate_X(X)
         self._set_n_features(X)
         self._fit(X)

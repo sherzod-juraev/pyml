@@ -16,8 +16,10 @@ import pytest
 
 from pyml.tree._base import _DecisionTreeBase, _Node
 
-SplitGain = Callable[[_DecisionTreeBase, np.ndarray, np.ndarray, int, float], float]
-ExhaustiveSearch = Callable[[_DecisionTreeBase, np.ndarray, np.ndarray], tuple[int, float, float]]
+SplitGain = Callable[[_DecisionTreeBase[Any], np.ndarray, np.ndarray, int, float], float]
+ExhaustiveSearch = Callable[
+    [_DecisionTreeBase[Any], np.ndarray, np.ndarray], tuple[int, float, float]
+]
 PreorderNodes = Callable[[_Node], list[_Node]]
 LeafOfEachSample = Callable[[Any, np.ndarray], list[_Node]]
 
@@ -35,7 +37,7 @@ def split_gain() -> SplitGain:
     """
 
     def gain(
-        model: _DecisionTreeBase,
+        model: _DecisionTreeBase[Any],
         X: np.ndarray,
         y: np.ndarray,
         feature: int,
@@ -63,7 +65,9 @@ def exhaustive_best_split(split_gain: SplitGain) -> ExhaustiveSearch:
         consecutive values, as in the model.
     """
 
-    def search(model: _DecisionTreeBase, X: np.ndarray, y: np.ndarray) -> tuple[int, float, float]:
+    def search(
+        model: _DecisionTreeBase[Any], X: np.ndarray, y: np.ndarray
+    ) -> tuple[int, float, float]:
         best: tuple[int, float, float] | None = None
         for feature in range(X.shape[1]):
             values = np.unique(X[:, feature])

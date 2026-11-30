@@ -1,7 +1,7 @@
 """Validation helpers shared by all pyml estimators.
 
-Lazily exposes the data_validator and param_checks submodules so that importing
-pyml.core.validation does not eagerly load their contents.
+Lazily exposes the constraints, data_validator and decorators submodules so that
+importing pyml.core.validation does not eagerly load their contents.
 """
 
 import importlib
@@ -9,8 +9,9 @@ from typing import Any
 
 # Lazy-load all public API
 __all__ = [
+    "constraints",
     "data_validator",
-    "param_checks",
+    "decorators",
 ]
 
 

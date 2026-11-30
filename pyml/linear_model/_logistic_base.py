@@ -8,17 +8,25 @@ variants (RidgeClassifier, LassoClassifier) to reuse the same
 optimization machinery.
 """
 
+from __future__ import annotations
+
 from abc import abstractmethod
-from typing import Any
+from typing import TYPE_CHECKING
 
 import numpy as np
-import numpy.typing as npt
 
 from ..core.base import Classifier
-from ..core.dtypes import ClassificationTarget, FeatureMatrix
-from ..core.validation.param_checks import check_integer, check_non_negative, check_positive
+from ..core.validation.constraints import Integer, NonNegative, Positive
 
-_FloatArray = npt.NDArray[np.floating[Any]]
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix
+    from ..core.validation.constraints import Constraint
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 class _LogisticRegressionBase(Classifier):
@@ -101,6 +109,12 @@ class _LogisticRegressionBase(Classifier):
         features should be standardized before fitting for stable
         convergence.
     """
+
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "learning_rate": Positive(finite=True),
+        "max_iter": Integer(minimum=1),
+        "tol": NonNegative(),
+    }
 
     def __init__(
         self,
@@ -331,17 +345,3 @@ class _LogisticRegressionBase(Classifier):
         y_pred = 1 / (1 + np.exp(-z))
         y_pred.clip(1e-15, 1 - 1e-15, out=y_pred)
         return y_pred
-
-    def _validate_params(self) -> None:
-        """Validate the gradient-descent hyper-parameters.
-
-        Raises
-        ------
-        InvalidParameterError
-            If learning_rate is not a positive finite number, max_iter is
-            not an integer of at least 1, or tol is negative or NaN.
-        """
-        super()._validate_params()
-        check_positive("learning_rate", self.learning_rate, finite=True)
-        check_integer("max_iter", self.max_iter, minimum=1)
-        check_non_negative("tol", self.tol)

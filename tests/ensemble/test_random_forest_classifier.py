@@ -296,6 +296,15 @@ class TestValidateParams:
 
         assert len(model.estimators_) == 2
 
+    def test_accepts_zero_min_impurity_decrease(self, rng):
+        X, y = _noisy_data(rng, n_samples=20)
+
+        model = RandomForestClassifier(max_depth=2, n_estimators=2, min_impurity_decrease=0.0).fit(
+            X, y
+        )
+
+        assert len(model.estimators_) == 2
+
     @pytest.mark.parametrize("max_features", ["sqrt", None, 1, 3, np.int64(2)])
     def test_accepts_every_form_of_max_features(self, rng, max_features):
         X, y = _noisy_data(rng, n_samples=20)

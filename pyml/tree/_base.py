@@ -8,18 +8,26 @@ and regression (variance) trees to reuse the same tree-construction
 machinery.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Self, cast
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import numpy.typing as npt
 
-from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 from ..core.exceptions import InvalidParameterError
-from ..core.validation.param_checks import check_integer, check_non_negative
+from ..core.validation.constraints import Integer, NonNegative, OrNone
 
-_FloatArray = npt.NDArray[np.floating[Any]]
+if TYPE_CHECKING:
+    from typing import ClassVar, Self
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import FeatureMatrix
+    from ..core.validation.constraints import Constraint
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 @dataclass
@@ -96,7 +104,7 @@ class _FlatTree:
     counts: npt.NDArray[np.intp] | None
 
 
-class _DecisionTreeBase(ABC):
+class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
     r"""Abstract base class for binary decision trees fit via recursive splitting.
 
     All decision tree models share the same greedy, top-down
@@ -145,6 +153,14 @@ class _DecisionTreeBase(ABC):
         thresholds comes from cumulative sums.
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "max_depth": Integer(minimum=0),
+        "min_samples": Integer(minimum=1),
+        "min_impurity_decrease": NonNegative(),
+        "max_features": OrNone(Integer(minimum=1)),
+        "random_state": OrNone(Integer(minimum=0)),
+    }
+
     def __init__(
         self,
         max_depth: int,
@@ -186,29 +202,6 @@ class _DecisionTreeBase(ABC):
         self.max_features: int | None = max_features
         self.random_state: int | None = random_state
 
-    def _validate_params(self) -> None:
-        """Validate the tree-growth and feature-sampling parameters.
-
-        Raises
-        ------
-        InvalidParameterError
-            If max_depth is not an integer or is negative, min_samples is
-            not an integer or is less than 1, min_impurity_decrease is
-            negative or NaN, max_features is not None and is not an
-            integer of at least 1, or random_state is not None and is not
-            a non-negative integer.
-        """
-        # This class sits in front of the family base in the MRO, so super() reaches
-        # DataValidatorMixin; mypy cannot see that from a plain ABC base.
-        cast(Any, super())._validate_params()
-        check_integer("max_depth", self.max_depth, minimum=0)
-        check_integer("min_samples", self.min_samples, minimum=1)
-        check_non_negative("min_impurity_decrease", self.min_impurity_decrease)
-        if self.max_features is not None:
-            check_integer("max_features", self.max_features, minimum=1)
-        if self.random_state is not None:
-            check_integer("random_state", self.random_state, minimum=0)
-
     def _flatten_tree(self, root: _Node) -> _FlatTree:
         """Convert a fitted ``_Node`` tree into flat arrays.
 
@@ -233,9 +226,9 @@ class _DecisionTreeBase(ABC):
         while stack:
             node = stack.pop()
             nodes.append(node)
-            if not node.is_leaf:
-                stack.append(cast(_Node, node.right))
-                stack.append(cast(_Node, node.left))
+            if node.left is not None and node.right is not None:
+                stack.append(node.right)
+                stack.append(node.left)
 
         n_nodes = len(nodes)
         # The id of a node is its position in `nodes`; children are looked up by identity.
@@ -251,7 +244,9 @@ class _DecisionTreeBase(ABC):
         # of `value` and the number of classes are read from a leaf (the first one in preorder).
         first_leaf = next(node for node in nodes if node.is_leaf)
         is_int = isinstance(first_leaf.value, (int, np.integer))
-        value = np.zeros(n_nodes, dtype=np.intp if is_int else np.float64)
+        value: npt.NDArray[np.integer[Any] | np.floating[Any]] = np.zeros(
+            n_nodes, dtype=np.intp if is_int else np.float64
+        )
         counts = (
             None
             if first_leaf.counts is None
@@ -259,13 +254,18 @@ class _DecisionTreeBase(ABC):
         )
 
         for i, node in enumerate(nodes):
-            if node.is_leaf:
-                value[i] = cast(float, node.value)
+            if node.value is not None:
+                value[i] = node.value
                 if counts is not None and node.counts is not None:
                     counts[i] = node.counts
-            else:
-                feature_idx[i] = cast(int, node.feature_idx)
-                threshold[i] = cast(float, node.threshold)
+            elif (
+                node.feature_idx is not None
+                and node.threshold is not None
+                and node.left is not None
+                and node.right is not None
+            ):
+                feature_idx[i] = node.feature_idx
+                threshold[i] = node.threshold
                 left[i] = node_id[id(node.left)]
                 right[i] = node_id[id(node.right)]
 
@@ -274,18 +274,18 @@ class _DecisionTreeBase(ABC):
             threshold=threshold,
             left=left,
             right=right,
-            value=cast(npt.NDArray[np.integer[Any] | np.floating[Any]], value),
+            value=value,
             counts=counts,
         )
 
-    def _fit(self, X: FeatureMatrix, y: ClassificationTarget | RegressionTarget, /) -> None:
+    def _fit(self, X: FeatureMatrix, y: npt.NDArray[ScalarT], /) -> None:
         """Grow the tree recursively from the root.
 
         Parameters
         ----------
         X : FeatureMatrix
             Training data of shape (n_samples, n_features).
-        y : ClassificationTarget or RegressionTarget
+        y : ndarray
             Target values of shape (n_samples,).
 
         Raises
@@ -308,7 +308,7 @@ class _DecisionTreeBase(ABC):
         self.tree_ = new_tree
         self._flat = new_flat
 
-    def _before_build(self, y: ClassificationTarget | RegressionTarget, /) -> None:  # noqa: B027
+    def _before_build(self, y: npt.NDArray[ScalarT], /) -> None:  # noqa: B027
         """Prepare the model for growing the tree.
 
         Called once per fit, after the checks that need the data and before
@@ -319,7 +319,7 @@ class _DecisionTreeBase(ABC):
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ndarray
             Target values of shape (n_samples,).
         """
 
@@ -383,7 +383,7 @@ class _DecisionTreeBase(ABC):
 
         return current_nodes
 
-    def _predict(self, X: FeatureMatrix, /) -> ClassificationTarget | RegressionTarget:
+    def _predict(self, X: FeatureMatrix, /) -> npt.NDArray[ScalarT]:
         """Predict by reading the value of the leaf each sample reaches.
 
         Parameters
@@ -393,17 +393,17 @@ class _DecisionTreeBase(ABC):
 
         Returns
         -------
-        ClassificationTarget or RegressionTarget
+        ndarray
             Predicted values of shape (n_samples,), one leaf value per
             sample.
         """
         leaves = self._apply(X)
-        return cast(ClassificationTarget | RegressionTarget, self._flat.value[leaves])
+        return np.asarray(self._flat.value[leaves])
 
     def _build_tree(
         self,
         X: FeatureMatrix,
-        y: ClassificationTarget | RegressionTarget,
+        y: npt.NDArray[ScalarT],
         depth: int,
         rng: np.random.Generator,
         /,
@@ -420,7 +420,7 @@ class _DecisionTreeBase(ABC):
         ----------
         X : FeatureMatrix
             Samples at this node, of shape (n_samples, n_features).
-        y : ClassificationTarget or RegressionTarget
+        y : ndarray
             Targets at this node, of shape (n_samples,).
         depth : int
             Current depth of this node, with the root at depth 0.
@@ -459,7 +459,7 @@ class _DecisionTreeBase(ABC):
             value=None,
         )
 
-    def _make_leaf(self, y: ClassificationTarget | RegressionTarget, /) -> _Node:
+    def _make_leaf(self, y: npt.NDArray[ScalarT], /) -> _Node:
         """Create the leaf for the samples that reach a node that stops growing.
 
         The leaf stores the value from ``_leaf_node``. A subclass extends it
@@ -468,7 +468,7 @@ class _DecisionTreeBase(ABC):
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ndarray
             Targets at this leaf, of shape (n_samples,).
 
         Returns
@@ -481,7 +481,7 @@ class _DecisionTreeBase(ABC):
     def _best_split(
         self,
         X: FeatureMatrix,
-        y: ClassificationTarget | RegressionTarget,
+        y: npt.NDArray[ScalarT],
         rng: np.random.Generator,
         /,
     ) -> tuple[int, float, float] | None:
@@ -501,7 +501,7 @@ class _DecisionTreeBase(ABC):
         ----------
         X : FeatureMatrix
             Samples at this node, of shape (n_samples, n_features).
-        y : ClassificationTarget or RegressionTarget
+        y : ndarray
             Targets at this node, of shape (n_samples,).
         rng : numpy.random.Generator
             Generator used to draw the candidate features. Not used when
@@ -565,7 +565,7 @@ class _DecisionTreeBase(ABC):
         return int(best_feature), float(best_threshold), best_gain
 
     @abstractmethod
-    def _split_quality(self, y: ClassificationTarget | RegressionTarget, /) -> float:
+    def _split_quality(self, y: npt.NDArray[ScalarT], /) -> float:
         """Compute this node's impurity before splitting — lower is purer.
 
         Subclasses implement this with their specific measure (e.g.
@@ -574,7 +574,7 @@ class _DecisionTreeBase(ABC):
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ndarray
             Targets at this node, of shape (n_samples,).
 
         Returns
@@ -584,7 +584,7 @@ class _DecisionTreeBase(ABC):
         """
 
     @abstractmethod
-    def _leaf_node(self, y: ClassificationTarget | RegressionTarget, /) -> int | float:
+    def _leaf_node(self, y: npt.NDArray[ScalarT], /) -> int | float:
         """Compute the value to store at a leaf.
 
         Subclasses implement this with their specific rule (e.g. the
@@ -593,7 +593,7 @@ class _DecisionTreeBase(ABC):
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ndarray
             Targets at this leaf, of shape (n_samples,).
 
         Returns
@@ -605,7 +605,7 @@ class _DecisionTreeBase(ABC):
     @abstractmethod
     def _weighted_child_impurity(
         self,
-        y_sorted: ClassificationTarget | RegressionTarget,
+        y_sorted: npt.NDArray[ScalarT],
         w_left: _FloatArray,
         w_right: _FloatArray,
         /,
@@ -620,7 +620,7 @@ class _DecisionTreeBase(ABC):
 
         Parameters
         ----------
-        y_sorted : ClassificationTarget or RegressionTarget
+        y_sorted : ndarray
             Targets ordered by the feature's value, of shape (n_samples,).
         w_left : FloatArray
             Share of the samples that go left in each split, ``i / n_samples``,

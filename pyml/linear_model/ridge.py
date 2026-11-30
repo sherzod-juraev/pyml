@@ -1,7 +1,22 @@
 """Ridge regression (L2-regularized linear regression)."""
 
-from ..core.validation.param_checks import check_non_negative
-from ._linear_base import _FloatArray, _LinearModelBase
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from ..core.validation.constraints import NonNegative
+from ._linear_base import _LinearModelBase
+
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    import numpy.typing as npt
+
+    from ..core.validation.constraints import Constraint
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 class Ridge(_LinearModelBase):
@@ -101,6 +116,10 @@ class Ridge(_LinearModelBase):
         ax.legend(loc="best")
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "alpha": NonNegative(finite=True),
+    }
+
     def __init__(
         self,
         learning_rate: float = 0.01,
@@ -149,14 +168,3 @@ class Ridge(_LinearModelBase):
             The value of 2 * alpha * ``coef_``, of shape (n_features,).
         """
         return 2 * (self.alpha * self.coef_)
-
-    def _validate_params(self) -> None:
-        """Validate the shared solver parameters and ``alpha``.
-
-        Raises
-        ------
-        InvalidParameterError
-            If a solver parameter is invalid, or alpha is negative or not finite.
-        """
-        super()._validate_params()
-        check_non_negative("alpha", self.alpha, finite=True)

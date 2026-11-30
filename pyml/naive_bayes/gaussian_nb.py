@@ -1,11 +1,21 @@
 """Gaussian Naive Bayes classifier."""
 
-from typing import Any, cast
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..core.dtypes import FeatureMatrix
-from ._base import _FloatArray, _NaiveBayesBase
+from ._base import _NaiveBayesBase
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import FeatureMatrix
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 class GaussianNB(_NaiveBayesBase):
@@ -110,7 +120,7 @@ class GaussianNB(_NaiveBayesBase):
             Log-likelihood of each sample under each class, of shape
             (n_samples, n_classes).
         """
-        class_params = cast(list[tuple[_FloatArray, _FloatArray]], self._class_params)
+        class_params: list[tuple[_FloatArray, _FloatArray]] = self._class_params
         log_likelihood = np.empty((X.shape[0], len(class_params)))
         for index, (mean, variance) in enumerate(class_params):
             var_stable = variance + 1e-10

@@ -8,18 +8,27 @@ a vote of class probabilities for classification and an average for
 regression.
 """
 
+from __future__ import annotations
+
 import math
 from abc import ABC, abstractmethod
-from typing import Any, Literal, cast, get_args
+from typing import TYPE_CHECKING, Literal, get_args
 
 import numpy as np
 
-from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 from ..core.exceptions import InvalidParameterError
 from ..core.protocols import _ForestTree
-from ..core.validation.param_checks import check_bool, check_choice, check_integer
+from ..core.validation.constraints import AnyOf, Bool, Choice, Integer, NonNegative, OrNone
 
-_MaxFeatures = Literal["sqrt"]
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
+    from ..core.validation.constraints import Constraint
+
+
+_MaxFeatureName = Literal["sqrt"]
+_MaxFeatures = _MaxFeatureName | int | None
 """Names accepted by max_features besides an int or None."""
 
 
@@ -55,13 +64,23 @@ class _ForestBase[TreeT: _ForestTree](ABC):
         linearly with ``n_estimators`` on top of the cost of a single tree.
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "n_estimators": Integer(minimum=1),
+        "bootstrap": Bool(),
+        "max_depth": Integer(minimum=0),
+        "min_samples": Integer(minimum=1),
+        "min_impurity_decrease": NonNegative(),
+        "random_state": OrNone(Integer(minimum=0)),
+        "max_features": AnyOf(OrNone(Integer(minimum=1)), Choice(get_args(_MaxFeatureName))),
+    }
+
     def __init__(
         self,
         max_depth: int,
         n_estimators: int = 100,
         min_samples: int = 2,
         min_impurity_decrease: float = 1e-7,
-        max_features: int | _MaxFeatures | None = "sqrt",
+        max_features: _MaxFeatures = "sqrt",
         bootstrap: bool = True,
         random_state: int | None = None,
     ) -> None:
@@ -104,41 +123,9 @@ class _ForestBase[TreeT: _ForestTree](ABC):
         self.n_estimators: int = n_estimators
         self.min_samples: int = min_samples
         self.min_impurity_decrease: float = min_impurity_decrease
-        self.max_features: int | _MaxFeatures | None = max_features
+        self.max_features: _MaxFeatures = max_features
         self.bootstrap: bool = bootstrap
         self.random_state: int | None = random_state
-
-    def _validate_params(self) -> None:
-        """Validate the forest and tree hyper-parameters.
-
-        The forest checks n_estimators and bootstrap itself. The five
-        parameters every tree receives are checked by a prototype tree built
-        with ``_make_tree``, so the tree stays the single source of its own
-        bounds. A string max_features is checked against the allowed names
-        here and the prototype gets None in its place. Checks that need the
-        data, such as max_features against the number of features, belong in
-        ``_fit``.
-
-        Raises
-        ------
-        InvalidParameterError
-            If n_estimators is not an integer of at least 1, bootstrap is not
-            a bool, max_features is a string other than "sqrt", or the
-            prototype tree rejects max_depth, min_samples,
-            min_impurity_decrease, max_features or random_state.
-        """
-        # This class sits in front of the family base in the MRO, so super() reaches
-        # DataValidatorMixin; mypy cannot see that from a plain ABC base.
-        cast(Any, super())._validate_params()
-        check_integer("n_estimators", self.n_estimators, minimum=1)
-        check_bool("bootstrap", self.bootstrap)
-        tree_max_features: int | None
-        if isinstance(self.max_features, str):
-            check_choice("max_features", self.max_features, get_args(_MaxFeatures))
-            tree_max_features = None
-        else:
-            tree_max_features = self.max_features
-        self._make_tree(self.random_state, tree_max_features)._validate_params()
 
     def _resolve_max_features(self, n_features: int, /) -> int | None:
         """Turn max_features into the value handed to every tree.

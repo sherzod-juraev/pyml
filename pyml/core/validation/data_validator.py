@@ -18,8 +18,7 @@ class DataValidatorMixin:
     Intended to be combined with BaseEstimator subclasses. Each method
     validates one aspect of the input (X's shape/dtype, y's shape/dtype,
     or X/y sample-count consistency) and raises on the first violation
-    found. Also defines a no-op ``_validate_params`` hook that
-    estimators override to validate their hyper-parameters.
+    found.
     """
 
     def _validate_X(self, X: FeatureMatrix, /) -> None:  # noqa: N802
@@ -112,20 +111,3 @@ class DataValidatorMixin:
                 "Found input variables with inconsistent numbers of samples: "
                 f"[{X.shape[0]}, {y.shape[0]}]"
             )
-
-    def _validate_params(self) -> None:
-        """Validate the estimator's constructor hyper-parameters.
-
-        Called by ``fit`` before any data-dependent work. The default
-        implementation accepts every configuration. Subclasses override it to
-        check their own parameters, and call ``super()._validate_params()``
-        first when a parent class also overrides it. Checks that need the data,
-        such as ``n_clusters`` against ``n_samples``, belong in ``_fit``,
-        because the data is not available here.
-
-        Raises
-        ------
-        InvalidParameterError
-            If a hyper-parameter has an invalid value. Raised by overriding
-            implementations.
-        """

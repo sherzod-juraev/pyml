@@ -1,15 +1,24 @@
 """K-Nearest Neighbors classification."""
 
-from typing import Any, Literal, cast
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.spatial.distance import cdist
 from scipy.stats import mode
 
 from ..core.base import Classifier
-from ..core.dtypes import ClassificationTarget, FeatureMatrix
 from ..core.exceptions import InvalidParameterError
-from ..core.validation.param_checks import DISTANCE_METRICS, check_choice, check_integer
+from ..core.options import DISTANCE_METRIC, NEIGHBORS_WEIGHTS
+from ..core.validation.constraints import Integer
+
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix
+    from ..core.options import DistanceMetric, NeighborsWeights
+    from ..core.validation.constraints import Constraint
 
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
@@ -100,11 +109,17 @@ class KNNClassifier(Classifier):
         ax.legend(loc="best")
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "n_neighbors": Integer(minimum=1),
+        "metric": DISTANCE_METRIC,
+        "weights": NEIGHBORS_WEIGHTS,
+    }
+
     def __init__(
         self,
         n_neighbors: int = 5,
-        metric: Literal["euclidean", "chebyshev", "cityblock"] = "euclidean",
-        weights: Literal["uniform", "distance"] = "uniform",
+        metric: DistanceMetric = "euclidean",
+        weights: NeighborsWeights = "uniform",
     ) -> None:
         """Initialize this classifier with the given neighbor-search hyperparameters.
 
@@ -119,22 +134,8 @@ class KNNClassifier(Classifier):
         """
         super().__init__()
         self.n_neighbors: int = n_neighbors
-        self.metric: Literal["euclidean", "chebyshev", "cityblock"] = metric
-        self.weights: Literal["uniform", "distance"] = weights
-
-    def _validate_params(self) -> None:
-        """Validate the data-independent hyper-parameters.
-
-        Raises
-        ------
-        InvalidParameterError
-            If n_neighbors is not an integer of at least 1, or metric or
-            weights is not one of the supported values.
-        """
-        super()._validate_params()
-        check_integer("n_neighbors", self.n_neighbors, minimum=1)
-        check_choice("metric", self.metric, DISTANCE_METRICS)
-        check_choice("weights", self.weights, ("uniform", "distance"))
+        self.metric: DistanceMetric = metric
+        self.weights: NeighborsWeights = weights
 
     def _fit(self, X: FeatureMatrix, y: ClassificationTarget, /) -> None:
         """Check n_neighbors against the sample count and store the training data.
@@ -205,7 +206,7 @@ class KNNClassifier(Classifier):
         ]
         if self.weights == "uniform":
             result = mode(self.y_[neighbor_ind], axis=1, keepdims=False)
-            return cast(np.typing.NDArray[np.integer[Any]], result.mode)
+            return np.asarray(result.mode)
         neighbor_dist = np.take_along_axis(dists, neighbor_ind, axis=1)
         neighbor_labels = self.y_[neighbor_ind]
         weights = 1 / (neighbor_dist + 1e-10)

@@ -3,15 +3,23 @@
 Supplies scikit-learn-style get_params/set_params via constructor
 signature introspection, along with the is_fitted_ flag and a
 _check_is_fitted helper used by subclasses to guard predict/transform
-calls. Not part of the public API — subclasses (Regressor, Classifier,
-Transformer, Clusterer) provide the actual fit/predict contracts.
+calls. Also merges the parameter constraints that subclasses declare in
+``_param_constraints``. Not part of the public API — subclasses (Regressor,
+Classifier, Transformer, Clusterer) provide the actual fit/predict contracts.
 """
 
-import inspect
-from typing import Self
+from __future__ import annotations
 
-from ..dtypes import FeatureMatrix
+import inspect
+from typing import TYPE_CHECKING
+
 from ..exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
+
+if TYPE_CHECKING:
+    from typing import Any, ClassVar, Self
+
+    from ..dtypes import FeatureMatrix
+    from ..validation.constraints import Constraint
 
 
 class BaseEstimator:
@@ -21,11 +29,18 @@ class BaseEstimator:
     for calling super().__init__() and for implementing their own
     fit/_fit contract.
 
+    A subclass may declare ``_param_constraints``, a mapping from the name of
+    an ``__init__`` parameter to the Constraint that describes its valid
+    values. ``__init_subclass__`` merges the tables of all base classes, so a
+    subclass lists only the parameters it adds or changes.
+
     Attributes
     ----------
     is_fitted_ : bool
         Whether the estimator's fit method has been called.
     """
+
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {}
 
     def __init__(self) -> None:
         """Initialize the estimator with is_fitted_ set to False."""
@@ -135,3 +150,25 @@ class BaseEstimator:
                 f"X has {X.shape[1]} features, but this {type(self).__name__} "
                 f"was fitted with {self.n_features_in_} features."
             )
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Merge the parameter constraints of the base classes into this subclass.
+
+        Runs once, when the subclass is created. The ``_param_constraints``
+        tables are merged from the most basic base class to the subclass, so
+        the subclass overrides a constraint that a base class declared for the
+        same parameter. The merged table is a new dict, so no two classes
+        share one.
+
+        Parameters
+        ----------
+        **kwargs : Any
+            Passed on to ``super().__init_subclass__``.
+        """
+        super().__init_subclass__(**kwargs)
+        param_constraints: dict[str, Constraint[Any]] = {}
+
+        for base in reversed(cls.__mro__[1:]):
+            param_constraints.update(getattr(base, "_param_constraints", {}))
+        param_constraints.update(getattr(cls, "_param_constraints", {}))
+        cls._param_constraints = param_constraints

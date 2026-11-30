@@ -1,16 +1,24 @@
 """Utilities for splitting data into training, validation and test sets."""
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING
 
 import numpy as np
-import numpy.typing as npt
 
-from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 from ..core.exceptions import InvalidParameterError, ShapeMismatchError
+from ..core.validation.constraints import Bool, Integer, OrNone
 from ..core.validation.data_validator import DataValidatorMixin
-from ..core.validation.param_checks import check_bool, check_integer
+from ..core.validation.decorators import validate_params
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from typing import Any
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 
 
 def _validate_inputs(
@@ -151,6 +159,11 @@ class _BaseKFold(ABC, DataValidatorMixin):
         The seed of the shuffling.
     """
 
+    @validate_params(
+        n_splits=Integer(minimum=2),
+        shuffle=Bool(),
+        random_state=OrNone(Integer(minimum=0)),
+    )
     def __init__(
         self,
         n_splits: int = 5,
@@ -175,11 +188,6 @@ class _BaseKFold(ABC, DataValidatorMixin):
             If n_splits is not an integer of at least 2, shuffle is not a bool,
             or random_state is not None and is not a non-negative integer.
         """
-        check_integer("n_splits", n_splits, minimum=2)
-        check_bool("shuffle", shuffle)
-        if random_state is not None:
-            check_integer("random_state", random_state, minimum=0)
-
         self.n_splits = n_splits
         self.shuffle = shuffle
         self.random_state = random_state

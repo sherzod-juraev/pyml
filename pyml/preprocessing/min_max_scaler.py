@@ -1,9 +1,15 @@
 """Min-max scaling to a fixed [0, 1] range."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from ..core.base import Transformer
-from ..core.dtypes import FeatureMatrix
+
+if TYPE_CHECKING:
+    from ..core.dtypes import FeatureMatrix
 
 
 class MinMaxScaler(Transformer):

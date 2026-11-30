@@ -8,13 +8,20 @@ only looks for the methods by name and does not compare their signatures, so
 mypy stays the judge of the signatures.
 """
 
-from collections.abc import Iterator
-from typing import Any, Protocol, Self, runtime_checkable
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import numpy as np
-import numpy.typing as npt
 
-from .dtypes import FeatureMatrix
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from typing import Any, ClassVar, Self
+
+    import numpy.typing as npt
+
+    from .dtypes import FeatureMatrix
+    from .validation.constraints import Constraint
 
 
 class _ForestTree(Protocol):
@@ -53,15 +60,6 @@ class _ForestTree(Protocol):
         -------
         numpy.ndarray
             Predictions of shape (n_samples,).
-        """
-
-    def _validate_params(self) -> None:
-        """Check the hyper-parameters of the tree.
-
-        Raises
-        ------
-        InvalidParameterError
-            If a hyper-parameter of the tree is invalid.
         """
 
 
@@ -323,3 +321,21 @@ class SplitterLike(Protocol):
         val_idx : numpy.ndarray
             Indices of the validation samples of the fold.
         """
+
+
+class SupportsParamConstraints(Protocol):
+    """An object whose class declares the constraints of its ``__init__`` parameters.
+
+    Matches every estimator, because ``BaseEstimator`` declares the table and merges the
+    tables of its subclasses. ``validate_hyperparams`` needs only this table, so it is
+    the bound of the type of ``self`` there. The protocol is meant for type checking and
+    has no ``isinstance`` check.
+
+    Attributes
+    ----------
+    _param_constraints : dict of str to Constraint
+        Maps the name of an ``__init__`` parameter to the Constraint that its value
+        must satisfy. It belongs to the class, not to an instance.
+    """
+
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]]

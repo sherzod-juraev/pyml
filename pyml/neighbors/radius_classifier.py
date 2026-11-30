@@ -1,15 +1,25 @@
 """Radius Neighbors classification."""
 
-from typing import Literal
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.spatial.distance import cdist
 from scipy.stats import mode
 
 from ..core.base import Classifier
-from ..core.dtypes import ClassificationTarget, FeatureMatrix
 from ..core.exceptions import NoNeighborsError
-from ..core.validation.param_checks import DISTANCE_METRICS, check_choice, check_positive
+from ..core.options import DISTANCE_METRIC, NEIGHBORS_WEIGHTS
+from ..core.validation.constraints import Positive
+
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix
+    from ..core.options import DistanceMetric, NeighborsWeights
+    from ..core.validation.constraints import Constraint
+
 
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
@@ -104,11 +114,17 @@ class RadiusNeighborsClassifier(Classifier):
         ax.legend(loc="best")
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "radius": Positive(finite=True),
+        "metric": DISTANCE_METRIC,
+        "weights": NEIGHBORS_WEIGHTS,
+    }
+
     def __init__(
         self,
         radius: float = 1.0,
-        metric: Literal["euclidean", "chebyshev", "cityblock"] = "euclidean",
-        weights: Literal["uniform", "distance"] = "uniform",
+        metric: DistanceMetric = "euclidean",
+        weights: NeighborsWeights = "uniform",
         outlier_label: int | None = None,
     ) -> None:
         """Initialize this classifier with the given radius-search hyperparameters.
@@ -127,23 +143,9 @@ class RadiusNeighborsClassifier(Classifier):
         """
         super().__init__()
         self.radius: float = radius
-        self.metric: Literal["euclidean", "chebyshev", "cityblock"] = metric
-        self.weights: Literal["uniform", "distance"] = weights
+        self.metric: DistanceMetric = metric
+        self.weights: NeighborsWeights = weights
         self.outlier_label: int | None = outlier_label
-
-    def _validate_params(self) -> None:
-        """Validate the hyper-parameters.
-
-        Raises
-        ------
-        InvalidParameterError
-            If radius is not a positive finite number, or metric or
-            weights is not one of the supported values.
-        """
-        super()._validate_params()
-        check_positive("radius", self.radius, finite=True)
-        check_choice("metric", self.metric, DISTANCE_METRICS)
-        check_choice("weights", self.weights, ("uniform", "distance"))
 
     def _fit(self, X: FeatureMatrix, y: ClassificationTarget, /) -> None:
         """Store the training data.
