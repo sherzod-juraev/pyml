@@ -1,8 +1,8 @@
 """Chain of transformers ending in a model, used as one estimator."""
 
-from typing import Any, Self
+from __future__ import annotations
 
-import numpy.typing as npt
+from typing import TYPE_CHECKING
 
 from ..core.base.estimator import BaseEstimator
 from ..core.exceptions import InvalidParameterError, ValidationError
@@ -14,6 +14,12 @@ from ..core.protocols import (
     SupportsPredictProba,
     TransformerLike,
 )
+from ..core.validation.estimator_validator import validate_is_fitted
+
+if TYPE_CHECKING:
+    from typing import Any, Self
+
+    import numpy.typing as npt
 
 type _Step = tuple[str, TransformerLike | SupervisedLike | ClustererLike | PredictableClustererLike]
 
@@ -135,7 +141,7 @@ class Pipeline(BaseEstimator):
             If ``steps`` is not valid, or the last step has no ``predict``
             (a clusterer such as DBSCAN).
         """
-        self._check_is_fitted()
+        validate_is_fitted(self)
         transformers, final = self._validate_steps()
         if isinstance(final, SupervisedLike | PredictableClustererLike):
             return final.predict(self._apply_transformers(transformers, X, False))
@@ -162,7 +168,7 @@ class Pipeline(BaseEstimator):
         InvalidParameterError
             If ``steps`` is not valid, or the last step has no ``predict_proba``.
         """
-        self._check_is_fitted()
+        validate_is_fitted(self)
         transformers, final = self._validate_steps()
         if isinstance(final, SupportsPredictProba):
             return final.predict_proba(self._apply_transformers(transformers, X, False))
@@ -194,7 +200,7 @@ class Pipeline(BaseEstimator):
             If ``steps`` is not valid, or the last step is not a supervised
             model.
         """
-        self._check_is_fitted()
+        validate_is_fitted(self)
         transformers, final = self._validate_steps()
         if isinstance(final, SupervisedLike):
             return final.score(self._apply_transformers(transformers, X, False), y)

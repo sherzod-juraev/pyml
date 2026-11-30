@@ -13,8 +13,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
-from ..validation.data_validator import DataValidatorMixin
-from ..validation.decorators import validate_hyperparams
+from ..validation.decorators import validate_data, validate_hyperparams
 from .estimator import BaseEstimator
 
 if TYPE_CHECKING:
@@ -23,7 +22,7 @@ if TYPE_CHECKING:
     from ..dtypes import ClusterLabels, FeatureMatrix
 
 
-class Clusterer(ABC, BaseEstimator, DataValidatorMixin):
+class Clusterer(ABC, BaseEstimator):
     """Abstract base class for all pyml clusterers.
 
     Subclasses implement _fit (the clustering algorithm) and _get_labels
@@ -48,6 +47,7 @@ class Clusterer(ABC, BaseEstimator, DataValidatorMixin):
         """
 
     @validate_hyperparams
+    @validate_data(fit=True)
     def fit(self, X: FeatureMatrix, /) -> Self:
         """Validate input, fit the clusterer, and mark it as fitted.
 
@@ -64,13 +64,12 @@ class Clusterer(ABC, BaseEstimator, DataValidatorMixin):
         Raises
         ------
         ValueError
-            If X fails shape/dtype/finiteness validation.
+            If X is not 2D or contains NaN or infinity.
         TypeError
-            If X has an invalid dtype.
+            If X is not of floating-point type.
         InvalidParameterError
             If a hyper-parameter has an invalid value.
         """
-        self._validate_X(X)
         self._set_n_features(X)
         self._fit(X)
         self.is_fitted_ = True
@@ -134,6 +133,7 @@ class PredictableClusterer(Clusterer):
             Cluster index assigned to each sample in X.
         """
 
+    @validate_data()
     def predict(self, X: FeatureMatrix, /) -> ClusterLabels:
         """Validate input and assign cluster labels to new samples.
 
@@ -152,11 +152,10 @@ class PredictableClusterer(Clusterer):
         NotFittedError
             If the estimator has not been fitted yet.
         ValueError
-            If X fails shape/dtype/finiteness validation.
+            If X is not 2D or contains NaN or infinity.
+        TypeError
+            If X is not of floating-point type.
         ShapeMismatchError
             If X's feature count doesn't match the one seen during fit.
         """
-        self._check_is_fitted()
-        self._validate_X(X)
-        self._check_n_features(X)
         return self._predict(X)

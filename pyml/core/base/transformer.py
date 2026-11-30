@@ -12,8 +12,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
-from ..validation.data_validator import DataValidatorMixin
-from ..validation.decorators import validate_hyperparams
+from ..validation.decorators import validate_data, validate_hyperparams
 from .estimator import BaseEstimator
 
 if TYPE_CHECKING:
@@ -22,7 +21,7 @@ if TYPE_CHECKING:
     from ..dtypes import FeatureMatrix
 
 
-class Transformer(ABC, BaseEstimator, DataValidatorMixin):
+class Transformer(ABC, BaseEstimator):
     """Abstract base class for all pyml transformers.
 
     Subclasses implement _fit, _transform, and _inverse_transform with
@@ -45,6 +44,7 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
         """
 
     @validate_hyperparams
+    @validate_data(fit=True)
     def fit(self, X: FeatureMatrix, /) -> Self:
         """Validate input, fit the transformer, and mark it as fitted.
 
@@ -61,13 +61,12 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
         Raises
         ------
         ValueError
-            If X fails shape/dtype/finiteness validation.
+            If X is not 2D or contains NaN or infinity.
         TypeError
-            If X has an invalid dtype.
+            If X is not of floating-point type.
         InvalidParameterError
             If a hyper-parameter has an invalid value.
         """
-        self._validate_X(X)
         self._set_n_features(X)
         self._fit(X)
         self.is_fitted_ = True
@@ -90,6 +89,7 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
             Transformed data of the same shape as X.
         """
 
+    @validate_data()
     def transform(self, X: FeatureMatrix, /) -> FeatureMatrix:
         """Validate input and apply the learned transformation.
 
@@ -108,13 +108,12 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
         NotFittedError
             If the estimator has not been fitted yet.
         ValueError
-            If X fails shape/dtype/finiteness validation.
+            If X is not 2D or contains NaN or infinity.
+        TypeError
+            If X is not of floating-point type.
         ShapeMismatchError
             If X's feature count doesn't match the one seen during fit.
         """
-        self._check_is_fitted()
-        self._validate_X(X)
-        self._check_n_features(X)
         return self._transform(X)
 
     @abstractmethod
@@ -135,6 +134,7 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
             Data mapped back to its original scale, of the same shape as X.
         """
 
+    @validate_data(n_features=False)
     def inverse_transform(self, X: FeatureMatrix, /) -> FeatureMatrix:
         """Validate input and reverse the learned transformation.
 
@@ -143,7 +143,7 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
             transformers (e.g. PCA) the transformed data has a different width
             than the original data, so a check against the number of features
             seen during fit would reject valid input. A transformer whose
-            inverse needs that check calls ``_check_n_features`` itself inside
+            inverse needs that check calls ``validate_n_features`` itself inside
             ``_inverse_transform``.
 
         Parameters
@@ -161,10 +161,10 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
         NotFittedError
             If the estimator has not been fitted yet.
         ValueError
-            If X fails shape/dtype/finiteness validation.
+            If X is not 2D or contains NaN or infinity.
+        TypeError
+            If X is not of floating-point type.
         """
-        self._check_is_fitted()
-        self._validate_X(X)
         return self._inverse_transform(X)
 
     def fit_transform(self, X: FeatureMatrix, /) -> FeatureMatrix:

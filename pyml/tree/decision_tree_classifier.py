@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ..core.base import Classifier
+from ..core.validation.decorators import validate_data
 from ._base import _DecisionTreeBase, _Node
 
 if TYPE_CHECKING:
@@ -173,6 +174,7 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
         )
         return leaf
 
+    @validate_data()
     def predict_proba(self, X: FeatureMatrix, /) -> _FloatArray:
         """Predict the class probabilities for each sample.
 
@@ -204,9 +206,6 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
         ShapeMismatchError
             If X has a different number of features than seen in fit.
         """
-        self._check_is_fitted()
-        self._validate_X(X)
-        self._check_n_features(X)
         return self._predict_proba(X)
 
     def _predict_proba(self, X: FeatureMatrix, /) -> _FloatArray:

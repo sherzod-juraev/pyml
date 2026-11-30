@@ -9,7 +9,7 @@ import numpy as np
 
 from ..core.exceptions import InvalidParameterError, ShapeMismatchError
 from ..core.validation.constraints import Bool, Integer, OrNone
-from ..core.validation.data_validator import DataValidatorMixin
+from ..core.validation.data_validator import validate_sample_count, validate_target
 from ..core.validation.decorators import validate_params
 
 if TYPE_CHECKING:
@@ -141,7 +141,7 @@ def train_test_split(
     return X[train_idx], X[test_idx], y[train_idx], y[test_idx]
 
 
-class _BaseKFold(ABC, DataValidatorMixin):
+class _BaseKFold(ABC):
     """Base class of the K-fold splitters.
 
     It holds the parameters that ``KFold`` and ``StratifiedKFold`` share and the
@@ -210,7 +210,7 @@ class _BaseKFold(ABC, DataValidatorMixin):
             If n_splits is greater than the number of samples.
         """
         if y is not None:
-            self._validate_X_y_samples(X, y)
+            validate_sample_count(X, y)
         if self.n_splits > X.shape[0]:
             raise InvalidParameterError(
                 f"n_splits={self.n_splits} is greater than the number of samples, {X.shape[0]}."
@@ -439,7 +439,7 @@ class StratifiedKFold(_BaseKFold):
         ``split`` is a generator, so the errors above are raised when the first
         fold is requested, not when ``split`` is called.
         """
-        self._validate_y_label(y)
+        validate_target(y, "classifier")
         self._check_split_inputs(X, y)
 
         _, labels = np.unique(y, return_inverse=True)

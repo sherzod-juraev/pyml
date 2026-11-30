@@ -1,11 +1,12 @@
 """Base estimator providing shared parameter management and fit-state tracking.
 
 Supplies scikit-learn-style get_params/set_params via constructor
-signature introspection, along with the is_fitted_ flag and a
-_check_is_fitted helper used by subclasses to guard predict/transform
-calls. Also merges the parameter constraints that subclasses declare in
-``_param_constraints``. Not part of the public API — subclasses (Regressor,
-Classifier, Transformer, Clusterer) provide the actual fit/predict contracts.
+signature introspection, along with the is_fitted_ flag and the
+n_features_in_ count that the fit methods record. The decorator
+``validate_data`` reads both to guard predict/transform calls. Also merges
+the parameter constraints that subclasses declare in ``_param_constraints``.
+Not part of the public API — subclasses (Regressor, Classifier, Transformer,
+Clusterer) provide the actual fit/predict contracts.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from __future__ import annotations
 import inspect
 from typing import TYPE_CHECKING
 
-from ..exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
+from ..exceptions import InvalidParameterError
 
 if TYPE_CHECKING:
     from typing import Any, ClassVar, Self
@@ -38,6 +39,8 @@ class BaseEstimator:
     ----------
     is_fitted_ : bool
         Whether the estimator's fit method has been called.
+    n_features_in_ : int
+        The number of features seen during fit. It exists only after fit.
     """
 
     _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {}
@@ -45,23 +48,6 @@ class BaseEstimator:
     def __init__(self) -> None:
         """Initialize the estimator with is_fitted_ set to False."""
         self.is_fitted_: bool = False
-
-    def _check_is_fitted(self) -> None:
-        """Raise NotFittedError if the estimator has not been fitted yet.
-
-        Intended to be called at the start of predict/transform methods in
-        subclasses, before accessing any attributes learned during fit.
-
-        Raises
-        ------
-        NotFittedError
-            If is_fitted_ is False.
-        """
-        if not self.is_fitted_:
-            raise NotFittedError(
-                f"This {type(self).__name__} instance is not fitted yet."
-                "Call 'fit' with appropriate arguments before using this estimator."
-            )
 
     def get_params(self) -> dict[str, object]:
         """Return the estimator's constructor parameters and values.
@@ -131,25 +117,6 @@ class BaseEstimator:
             Training data of shape (n_samples, n_features).
         """
         self.n_features_in_: int = X.shape[1]
-
-    def _check_n_features(self, X: FeatureMatrix, /) -> None:
-        """Validate that X has the same number of features seen during fit.
-
-        Parameters
-        ----------
-        X : FeatureMatrix
-            Input data of shape (n_samples, n_features).
-
-        Raises
-        ------
-        ShapeMismatchError
-            If X's feature count doesn't match the one seen during fit.
-        """
-        if X.shape[1] != self.n_features_in_:
-            raise ShapeMismatchError(
-                f"X has {X.shape[1]} features, but this {type(self).__name__} "
-                f"was fitted with {self.n_features_in_} features."
-            )
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Merge the parameter constraints of the base classes into this subclass.
