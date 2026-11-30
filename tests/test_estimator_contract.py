@@ -19,7 +19,6 @@ import pytest
 import pyml
 from pyml.core.base.estimator import BaseEstimator
 from pyml.core.exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
-from pyml.core.validation.data_validator import DataValidatorMixin
 from pyml.pipeline import Pipeline
 from tests.registry import ENTRIES, Entry, by_family, ids
 
@@ -307,6 +306,22 @@ class TestEmptyInputContract:
         assert result.shape == (0,)
 
 
+# Constructor parameters that no constraint checks yet. Validating them changes behaviour,
+# so it is decided in its own issue; delete the entry when the constraint is added.
+UNVALIDATED_PARAMS: dict[str, set[str]] = {
+    "RadiusNeighborsClassifier": {"outlier_label"},
+    "RadiusNeighborsRegressor": {"outlier_label"},
+    "ElasticNet": {"fit_intercept"},
+    "ElasticNetClassifier": {"fit_intercept"},
+    "Lasso": {"fit_intercept"},
+    "LassoClassifier": {"fit_intercept"},
+    "LinearRegression": {"fit_intercept"},
+    "LogisticRegression": {"fit_intercept"},
+    "Ridge": {"fit_intercept"},
+    "RidgeClassifier": {"fit_intercept"},
+}
+
+
 class TestParamsContract:
     @pytest.mark.parametrize("entry", ENTRIES, ids=ids(list(ENTRIES)))
     def test_get_params_round_trips_through_the_constructor(self, entry):
@@ -325,11 +340,19 @@ class TestParamsContract:
         assert entry.build().is_fitted_ is False
 
     @pytest.mark.parametrize("entry", ENTRIES, ids=ids(list(ENTRIES)))
-    def test_estimator_with_hyperparameters_overrides_the_validation_hook(self, entry):
+    def test_estimator_with_hyperparameters_declares_how_to_validate_them(self, entry):
         has_params = bool(entry.build().get_params())
-        overrides = entry.cls._validate_params is not DataValidatorMixin._validate_params
+        declares = bool(entry.cls._param_constraints)
 
-        assert overrides == has_params
+        assert declares == has_params
+
+    @pytest.mark.parametrize("entry", ENTRIES, ids=ids(list(ENTRIES)))
+    def test_constraint_table_covers_exactly_the_constructor_parameters(self, entry):
+        table = entry.cls._param_constraints
+        unvalidated = UNVALIDATED_PARAMS.get(entry.cls.__name__, set())
+
+        if table:
+            assert set(table) == set(entry.build().get_params()) - unvalidated
 
 
 class TestHyperparameterValidation:

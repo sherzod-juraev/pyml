@@ -1,14 +1,21 @@
 """Random forest classifier averaging the class probabilities of decision trees."""
 
-from typing import Any
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import numpy as np
-import numpy.typing as npt
 
 from ..core.base import Classifier
-from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 from ..tree import DecisionTreeClassifier
 from ._base import _ForestBase
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
 
 
 class RandomForestClassifier(_ForestBase[DecisionTreeClassifier], Classifier):

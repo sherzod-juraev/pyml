@@ -7,12 +7,19 @@ Concrete transformers implement the _fit/_transform/_inverse_transform
 trio with their own logic.
 """
 
-from abc import ABC, abstractmethod
-from typing import Self
+from __future__ import annotations
 
-from ..dtypes import FeatureMatrix
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
+
 from ..validation.data_validator import DataValidatorMixin
+from ..validation.decorators import validate_hyperparams
 from .estimator import BaseEstimator
+
+if TYPE_CHECKING:
+    from typing import Self
+
+    from ..dtypes import FeatureMatrix
 
 
 class Transformer(ABC, BaseEstimator, DataValidatorMixin):
@@ -37,6 +44,7 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
             Training data of shape (n_samples, n_features).
         """
 
+    @validate_hyperparams
     def fit(self, X: FeatureMatrix, /) -> Self:
         """Validate input, fit the transformer, and mark it as fitted.
 
@@ -59,7 +67,6 @@ class Transformer(ABC, BaseEstimator, DataValidatorMixin):
         InvalidParameterError
             If a hyper-parameter has an invalid value.
         """
-        self._validate_params()
         self._validate_X(X)
         self._set_n_features(X)
         self._fit(X)

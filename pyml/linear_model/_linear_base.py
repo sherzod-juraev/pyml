@@ -6,18 +6,26 @@ their own loss and gradient computation, allowing regularized
 variants (Ridge, Lasso) to reuse the same optimization machinery.
 """
 
+from __future__ import annotations
+
 from abc import abstractmethod
-from typing import Any
+from typing import TYPE_CHECKING
 
 import numpy as np
-import numpy.typing as npt
 
 from ..core.base import Regressor
-from ..core.dtypes import FeatureMatrix, RegressionTarget
-from ..core.validation.param_checks import check_integer, check_non_negative, check_positive
+from ..core.validation.constraints import Integer, NonNegative, Positive
 from ..metrics.regression import _mean_squared_error
 
-_FloatArray = npt.NDArray[np.floating[Any]]
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import FeatureMatrix, RegressionTarget
+    from ..core.validation.constraints import Constraint
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 class _LinearModelBase(Regressor):
@@ -70,6 +78,12 @@ class _LinearModelBase(Regressor):
         unstable. Standardizing X (e.g. with a future StandardScaler)
         before fitting is strongly recommended.
     """
+
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "learning_rate": Positive(finite=True),
+        "max_iter": Integer(minimum=1),
+        "tol": NonNegative(),
+    }
 
     def __init__(
         self,
@@ -230,17 +244,3 @@ class _LinearModelBase(Regressor):
             Predicted continuous values of shape (n_samples,).
         """
         return X @ self.coef_ + self.intercept_
-
-    def _validate_params(self) -> None:
-        """Validate the gradient-descent hyper-parameters.
-
-        Raises
-        ------
-        InvalidParameterError
-            If learning_rate is not a positive finite number, max_iter is
-            not an integer of at least 1, or tol is negative or NaN.
-        """
-        super()._validate_params()
-        check_positive("learning_rate", self.learning_rate, finite=True)
-        check_integer("max_iter", self.max_iter, minimum=1)
-        check_non_negative("tol", self.tol)

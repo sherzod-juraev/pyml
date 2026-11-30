@@ -1,15 +1,23 @@
 """Decision tree regressor fit via recursive variance-reduction splitting."""
 
-from typing import cast
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from ..core.base import Regressor
-from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
-from ._base import _DecisionTreeBase, _FloatArray
+from ._base import _DecisionTreeBase
+
+if TYPE_CHECKING:
+    import numpy.typing as npt
+
+    from ..core.dtypes import RegressionTarget
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
-class DecisionTreeRegressor(_DecisionTreeBase, Regressor):
+class DecisionTreeRegressor(_DecisionTreeBase[np.floating[Any]], Regressor):
     r"""Decision tree regressor fit via recursive splitting.
 
     At each node, the split that most reduces target variance is chosen:
@@ -83,7 +91,7 @@ class DecisionTreeRegressor(_DecisionTreeBase, Regressor):
         ax.legend(loc="best")
     """
 
-    def _split_quality(self, y: ClassificationTarget | RegressionTarget, /) -> float:
+    def _split_quality(self, y: RegressionTarget, /) -> float:
         r"""Compute the variance of this node's targets.
 
         .. math::
@@ -91,7 +99,7 @@ class DecisionTreeRegressor(_DecisionTreeBase, Regressor):
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : RegressionTarget
             Targets at this node, of shape (n_samples,).
 
         Returns
@@ -101,12 +109,12 @@ class DecisionTreeRegressor(_DecisionTreeBase, Regressor):
         """
         return float(np.var(y)) if y.shape[0] > 0 else 0.0
 
-    def _leaf_node(self, y: ClassificationTarget | RegressionTarget, /) -> int | float:
+    def _leaf_node(self, y: RegressionTarget, /) -> int | float:
         """Compute the mean of the targets at a leaf.
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : RegressionTarget
             Targets at this leaf, of shape (n_samples,).
 
         Returns
@@ -116,25 +124,9 @@ class DecisionTreeRegressor(_DecisionTreeBase, Regressor):
         """
         return float(np.mean(y)) if y.shape[0] > 0 else 0.0
 
-    def _predict(self, X: FeatureMatrix, /) -> RegressionTarget:
-        """Predict continuous values by traversing the fitted tree.
-
-        Parameters
-        ----------
-        X : FeatureMatrix
-            Input data of shape (n_samples, n_features).
-
-        Returns
-        -------
-        RegressionTarget
-            Predicted value for each sample, of shape (n_samples,).
-        """
-        raw_pred = super()._predict(X)
-        return cast(RegressionTarget, raw_pred)
-
     def _weighted_child_impurity(
         self,
-        y_sorted: ClassificationTarget | RegressionTarget,
+        y_sorted: RegressionTarget,
         w_left: _FloatArray,
         w_right: _FloatArray,
         /,
@@ -150,7 +142,7 @@ class DecisionTreeRegressor(_DecisionTreeBase, Regressor):
 
         Parameters
         ----------
-        y_sorted : ClassificationTarget or RegressionTarget
+        y_sorted : RegressionTarget
             Targets ordered by the feature's value, of shape (n_samples,).
         w_left : FloatArray
             Share of the samples that go left in each split, of shape

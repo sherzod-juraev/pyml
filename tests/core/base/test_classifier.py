@@ -1,10 +1,13 @@
 """Tests for the Classifier abstract base class."""
 
+from typing import Any, ClassVar
+
 import numpy as np
 import pytest
 
 from pyml.core.base import Classifier
 from pyml.core.exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
+from pyml.core.validation.constraints import Constraint, Positive
 from pyml.metrics import accuracy_score
 
 
@@ -20,10 +23,13 @@ class _DummyClassifier(Classifier):
 
 
 class _BadParamsClassifier(_DummyClassifier):
-    """Rejects its hyper-parameters on every fit."""
+    """Has a default value that violates the constraint of its hyper-parameter."""
 
-    def _validate_params(self):
-        raise InvalidParameterError("bad hyper-parameter")
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {"alpha": Positive()}
+
+    def __init__(self, alpha: float = -1.0) -> None:
+        super().__init__()
+        self.alpha = alpha
 
 
 @pytest.fixture
@@ -102,15 +108,20 @@ class TestValidateParams:
         assert not hasattr(model, "n_features_in_")
         assert not hasattr(model, "_majority_label")
 
-    def test_runs_once_per_fit(self, classifier, rng, monkeypatch):
+    def test_checks_each_constraint_once_per_fit(self, rng, monkeypatch):
         X = rng.random((10, 3))
         y = np.zeros(10, dtype=np.int64)
+        model = _BadParamsClassifier(alpha=1.0)
         calls = []
-        monkeypatch.setattr(classifier, "_validate_params", lambda: calls.append(1))
+        monkeypatch.setattr(
+            model._param_constraints["alpha"],
+            "check",
+            lambda name, value: calls.append((name, value)),
+        )
 
-        classifier.fit(X, y)
+        model.fit(X, y)
 
-        assert calls == [1]
+        assert calls == [("alpha", 1.0)]
 
 
 class TestPredict:

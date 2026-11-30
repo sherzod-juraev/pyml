@@ -1,9 +1,15 @@
 """Standardization by removing the mean and scaling to unit variance."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from ..core.base import Transformer
-from ..core.dtypes import FeatureMatrix
+
+if TYPE_CHECKING:
+    from ..core.dtypes import FeatureMatrix
 
 
 class StandardScaler(Transformer):

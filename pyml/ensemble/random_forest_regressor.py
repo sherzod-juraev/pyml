@@ -1,11 +1,17 @@
 """Random forest regressor averaging the predictions of decision trees."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from ..core.base import Regressor
-from ..core.dtypes import FeatureMatrix, RegressionTarget
 from ..tree import DecisionTreeRegressor
 from ._base import _ForestBase
+
+if TYPE_CHECKING:
+    from ..core.dtypes import FeatureMatrix, RegressionTarget
 
 
 class RandomForestRegressor(_ForestBase[DecisionTreeRegressor], Regressor):

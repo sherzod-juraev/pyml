@@ -1,8 +1,19 @@
 """Logistic regression for binary classification."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
-from ._logistic_base import _FloatArray, _LogisticRegressionBase
+from ._logistic_base import _LogisticRegressionBase
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    import numpy.typing as npt
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 class LogisticRegression(_LogisticRegressionBase):

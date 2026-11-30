@@ -1,16 +1,23 @@
 """Decision tree classifier fit via recursive Gini-impurity splitting."""
 
-from typing import Any, cast
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import numpy.typing as npt
 
 from ..core.base import Classifier
-from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
-from ._base import _DecisionTreeBase, _FloatArray, _Node
+from ._base import _DecisionTreeBase, _Node
+
+if TYPE_CHECKING:
+    import numpy.typing as npt
+
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
-class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
+class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
     r"""Decision tree classifier fit via recursive splitting.
 
     .. versionchanged:: 0.4.6
@@ -96,7 +103,7 @@ class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
         ax.set_title("DecisionTreeClassifier decision boundary (max_depth=3)")
     """
 
-    def _split_quality(self, y: ClassificationTarget | RegressionTarget, /) -> float:
+    def _split_quality(self, y: ClassificationTarget, /) -> float:
         r"""Compute the Gini impurity of this node's class distribution.
 
         .. math::
@@ -104,7 +111,7 @@ class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ClassificationTarget
             Targets at this node, of shape (n_samples,).
 
         Returns
@@ -118,12 +125,12 @@ class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
         probabilities = counts / y.shape[0]
         return float(1.0 - np.sum(probabilities**2))
 
-    def _leaf_node(self, y: ClassificationTarget | RegressionTarget, /) -> int | float:
+    def _leaf_node(self, y: ClassificationTarget, /) -> int | float:
         """Compute the majority class among the targets at a leaf.
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ClassificationTarget
             Targets at this leaf, of shape (n_samples,).
 
         Returns
@@ -134,22 +141,22 @@ class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
         vals, counts = np.unique(y, return_counts=True)
         return int(vals[np.argmax(counts)])
 
-    def _before_build(self, y: ClassificationTarget | RegressionTarget, /) -> None:
+    def _before_build(self, y: ClassificationTarget, /) -> None:
         """Set ``classes_``, the order in which the leaves count the classes.
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ClassificationTarget
             Class labels of shape (n_samples,).
         """
         self.classes_ = np.unique(y)
 
-    def _make_leaf(self, y: ClassificationTarget | RegressionTarget, /) -> _Node:
+    def _make_leaf(self, y: ClassificationTarget, /) -> _Node:
         """Create a leaf that also counts the samples of each class.
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ClassificationTarget
             Class labels at this leaf, of shape (n_samples,).
 
         Returns
@@ -165,22 +172,6 @@ class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
             np.searchsorted(self.classes_, y), minlength=self.classes_.shape[0]
         )
         return leaf
-
-    def _predict(self, X: FeatureMatrix, /) -> ClassificationTarget:
-        """Predict class labels by traversing the fitted tree.
-
-        Parameters
-        ----------
-        X : FeatureMatrix
-            Input data of shape (n_samples, n_features).
-
-        Returns
-        -------
-        ClassificationTarget
-            Predicted class label for each sample, of shape (n_samples,).
-        """
-        # _leaf_node returns the label as an int, so the base `value` array is already intp.
-        return cast(ClassificationTarget, super()._predict(X))
 
     def predict_proba(self, X: FeatureMatrix, /) -> _FloatArray:
         """Predict the class probabilities for each sample.
@@ -271,7 +262,7 @@ class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
 
     def _weighted_child_impurity(
         self,
-        y_sorted: ClassificationTarget | RegressionTarget,
+        y_sorted: ClassificationTarget,
         w_left: _FloatArray,
         w_right: _FloatArray,
         /,
@@ -286,7 +277,7 @@ class DecisionTreeClassifier(_DecisionTreeBase, Classifier):
 
         Parameters
         ----------
-        y_sorted : ClassificationTarget or RegressionTarget
+        y_sorted : ClassificationTarget
             Class labels ordered by the feature's value, of shape
             (n_samples,).
         w_left : FloatArray

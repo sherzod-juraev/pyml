@@ -1,10 +1,13 @@
 """Tests for the Regressor abstract base class."""
 
+from typing import Any, ClassVar
+
 import numpy as np
 import pytest
 
 from pyml.core.base import Regressor
 from pyml.core.exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
+from pyml.core.validation.constraints import Constraint, Positive
 from pyml.metrics import r2_score
 
 
@@ -19,10 +22,13 @@ class _DummyRegressor(Regressor):
 
 
 class _BadParamsRegressor(_DummyRegressor):
-    """Rejects its hyper-parameters on every fit."""
+    """Has a default value that violates the constraint of its hyper-parameter."""
 
-    def _validate_params(self):
-        raise InvalidParameterError("bad hyper-parameter")
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {"alpha": Positive()}
+
+    def __init__(self, alpha: float = -1.0) -> None:
+        super().__init__()
+        self.alpha = alpha
 
 
 @pytest.fixture
@@ -101,15 +107,20 @@ class TestValidateParams:
         assert not hasattr(model, "n_features_in_")
         assert not hasattr(model, "_mean")
 
-    def test_runs_once_per_fit(self, regressor, rng, monkeypatch):
+    def test_checks_each_constraint_once_per_fit(self, rng, monkeypatch):
         X = rng.random((10, 3))
         y = rng.random(10)
+        model = _BadParamsRegressor(alpha=1.0)
         calls = []
-        monkeypatch.setattr(regressor, "_validate_params", lambda: calls.append(1))
+        monkeypatch.setattr(
+            model._param_constraints["alpha"],
+            "check",
+            lambda name, value: calls.append((name, value)),
+        )
 
-        regressor.fit(X, y)
+        model.fit(X, y)
 
-        assert calls == [1]
+        assert calls == [("alpha", 1.0)]
 
 
 class TestPredict:

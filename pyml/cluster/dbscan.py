@@ -1,20 +1,25 @@
 """DBSCAN density-based clustering."""
 
-from typing import Literal
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import numpy as np
-import numpy.typing as npt
 from scipy.spatial.distance import cdist
 
 from ..core.base import Clusterer
-from ..core.dtypes import ClusterLabels, FeatureMatrix
 from ..core.exceptions import InvalidParameterError
-from ..core.validation.param_checks import (
-    DISTANCE_METRICS,
-    check_choice,
-    check_integer,
-    check_positive,
-)
+from ..core.options import DISTANCE_METRIC
+from ..core.validation.constraints import Integer, Positive
+
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import ClusterLabels, FeatureMatrix
+    from ..core.options import DistanceMetric
+    from ..core.validation.constraints import Constraint
 
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
@@ -106,11 +111,17 @@ class DBSCAN(Clusterer):
         ax.set_title("DBSCAN clustering (noise shown in a distinct color)")
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "eps": Positive(finite=True),
+        "min_samples": Integer(minimum=1),
+        "metric": DISTANCE_METRIC,
+    }
+
     def __init__(
         self,
         eps: float = 0.5,
         min_samples: int = 5,
-        metric: Literal["euclidean", "cityblock", "chebyshev"] = "euclidean",
+        metric: DistanceMetric = "euclidean",
     ) -> None:
         """Initialize this clusterer with the given hyperparameters.
 
@@ -129,22 +140,7 @@ class DBSCAN(Clusterer):
         super().__init__()
         self.eps: float = eps
         self.min_samples: int = min_samples
-        self.metric: Literal["euclidean", "cityblock", "chebyshev"] = metric
-
-    def _validate_params(self) -> None:
-        """Validate the data-independent hyper-parameters.
-
-        Raises
-        ------
-        InvalidParameterError
-            If eps is not a positive finite number, min_samples is not an
-            integer of at least 1, or metric is not one of the supported
-            metrics.
-        """
-        super()._validate_params()
-        check_positive("eps", self.eps, finite=True)
-        check_integer("min_samples", self.min_samples, minimum=1)
-        check_choice("metric", self.metric, DISTANCE_METRICS)
+        self.metric: DistanceMetric = metric
 
     def _eps_neighborhoods(
         self, X_block: FeatureMatrix, X: FeatureMatrix, /

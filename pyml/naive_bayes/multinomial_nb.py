@@ -1,12 +1,23 @@
 """Multinomial Naive Bayes classifier."""
 
-from typing import Any, cast
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..core.dtypes import FeatureMatrix
-from ..core.validation.param_checks import check_non_negative
-from ._base import _FloatArray, _NaiveBayesBase
+from ..core.validation.constraints import NonNegative
+from ._base import _NaiveBayesBase
+
+if TYPE_CHECKING:
+    from typing import Any, ClassVar
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import FeatureMatrix
+    from ..core.validation.constraints import Constraint
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 class MultinomialNB(_NaiveBayesBase):
@@ -100,6 +111,10 @@ class MultinomialNB(_NaiveBayesBase):
         ax.set_title("MultinomialNB decision boundary")
     """
 
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "alpha": NonNegative(finite=True),
+    }
+
     def __init__(self, alpha: float = 1.0) -> None:
         """Initialize this classifier's smoothing hyperparameter.
 
@@ -111,17 +126,6 @@ class MultinomialNB(_NaiveBayesBase):
         """
         super().__init__()
         self.alpha: float = alpha
-
-    def _validate_params(self) -> None:
-        """Validate the smoothing hyper-parameter.
-
-        Raises
-        ------
-        InvalidParameterError
-            If alpha is negative, infinite or NaN.
-        """
-        super()._validate_params()
-        check_non_negative("alpha", self.alpha, finite=True)
 
     def _fit_class_params(self, X_c: FeatureMatrix, /) -> Any:
         """Compute the smoothed log feature probabilities for one class.
@@ -159,7 +163,7 @@ class MultinomialNB(_NaiveBayesBase):
             Log-likelihood of each sample under each class, of shape
             (n_samples, n_classes).
         """
-        class_params = cast(list[_FloatArray], self._class_params)
+        class_params: list[_FloatArray] = self._class_params
         feature_log_prob = np.array(class_params)
         log_likelihood = X @ feature_log_prob.T
         return log_likelihood

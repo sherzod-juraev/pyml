@@ -6,13 +6,20 @@ Concrete models implement the _fit/_predict pair with their own
 algorithm.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
-from typing import Self
+from typing import TYPE_CHECKING
 
 from ...metrics import accuracy_score
-from ..dtypes import ClassificationTarget, FeatureMatrix
 from ..validation.data_validator import DataValidatorMixin
+from ..validation.decorators import validate_hyperparams
 from .estimator import BaseEstimator
+
+if TYPE_CHECKING:
+    from typing import Self
+
+    from ..dtypes import ClassificationTarget, FeatureMatrix
 
 
 class Classifier(ABC, BaseEstimator, DataValidatorMixin):
@@ -38,6 +45,7 @@ class Classifier(ABC, BaseEstimator, DataValidatorMixin):
             Integer-encoded class labels of shape (n_samples,).
         """
 
+    @validate_hyperparams
     def fit(self, X: FeatureMatrix, y: ClassificationTarget, /) -> Self:
         """Validate inputs, fit the classifier, and mark it as fitted.
 
@@ -64,7 +72,6 @@ class Classifier(ABC, BaseEstimator, DataValidatorMixin):
         InvalidParameterError
             If a hyper-parameter has an invalid value.
         """
-        self._validate_params()
         self._validate_X(X)
         self._validate_y_label(y)
         self._validate_X_y_samples(X, y)

@@ -1,9 +1,15 @@
 """Robust scaling using the median and interquartile range."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from ..core.base import Transformer
-from ..core.dtypes import FeatureMatrix
+
+if TYPE_CHECKING:
+    from ..core.dtypes import FeatureMatrix
 
 
 class RobustScaler(Transformer):

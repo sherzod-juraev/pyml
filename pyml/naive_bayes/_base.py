@@ -8,16 +8,23 @@ assumptions (Gaussian, multinomial, Bernoulli) to reuse the same
 prediction logic.
 """
 
+from __future__ import annotations
+
 from abc import abstractmethod
-from typing import Any, cast
+from typing import TYPE_CHECKING
 
 import numpy as np
-import numpy.typing as npt
 
 from ..core.base import Classifier
-from ..core.dtypes import ClassificationTarget, FeatureMatrix
 
-_FloatArray = npt.NDArray[np.floating[Any]]
+if TYPE_CHECKING:
+    from typing import Any
+
+    import numpy.typing as npt
+
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
 
 
 class _NaiveBayesBase(Classifier):
@@ -84,7 +91,7 @@ class _NaiveBayesBase(Classifier):
         _, counts = np.unique(y, return_counts=True)
         n = y.shape[0]
         class_prior = counts / n
-        return cast(_FloatArray, np.log(class_prior))
+        return np.asarray(np.log(class_prior))
 
     @abstractmethod
     def _fit_class_params(self, X_c: FeatureMatrix, /) -> Any:
