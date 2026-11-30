@@ -1,13 +1,14 @@
 """Tests for the argument-checking decorators in pyml.core.validation.decorators."""
 
 import inspect
-from typing import Any
+from typing import Any, ClassVar
 
+import numpy as np
 import pytest
 
-from pyml.core.exceptions import InvalidParameterError
+from pyml.core.exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
 from pyml.core.validation.constraints import Bool, Constraint, Integer, Positive
-from pyml.core.validation.decorators import validate_params
+from pyml.core.validation.decorators import validate_data, validate_hyperparams, validate_params
 
 
 class _Recorder(Constraint[Any]):
@@ -302,3 +303,263 @@ class TestMethods:
         assert _Splitter().split([1], 3) == ("_Splitter", 3)
         with pytest.raises(InvalidParameterError, match="cv must be at least 2"):
             _Splitter().split([1], 1)
+
+
+class _Estimator:
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {"alpha": Positive()}
+
+    def __init__(self, alpha: float = 1.0, is_fitted: bool = True, n_features: int = 3) -> None:
+        self.alpha = alpha
+        self.is_fitted_ = is_fitted
+        self.n_features_in_ = n_features
+        self.calls = 0
+
+    @validate_data(fit=True, y="regressor")
+    def fit(self, X, y):
+        """Fit docstring."""
+        self.calls += 1
+        return self
+
+    @validate_data()
+    def predict(self, X):
+        self.calls += 1
+        return "predicted"
+
+    @validate_data(n_features=False)
+    def inverse(self, X):
+        self.calls += 1
+        return "inverted"
+
+    @validate_data(y="classifier")
+    def score(self, X, y):
+        self.calls += 1
+        return "scored"
+
+    @validate_hyperparams
+    @validate_data(fit=True)
+    def fit_stacked(self, X):
+        self.calls += 1
+        return self
+
+    @validate_data()
+    def predict_keyword_only(self, *, X):
+        self.calls += 1
+        return "predicted"
+
+
+class TestValidateData:
+    def test_runs_the_method_and_returns_its_value(self, rng):
+        estimator = _Estimator()
+
+        result = estimator.predict(rng.random((4, 3)))
+
+        assert result == "predicted"
+        assert estimator.calls == 1
+
+    def test_finds_x_by_keyword_as_well_as_by_position(self, rng):
+        estimator = _Estimator()
+        X = rng.random((4, 5))
+
+        with pytest.raises(ShapeMismatchError):
+            estimator.predict(X=X)
+        with pytest.raises(ShapeMismatchError):
+            estimator.predict(X)
+
+    def test_finds_keyword_only_x(self, rng):
+        estimator = _Estimator()
+
+        assert estimator.predict_keyword_only(X=rng.random((4, 3))) == "predicted"
+        with pytest.raises(ValueError, match="2D"):
+            estimator.predict_keyword_only(X=rng.random(4))
+
+    def test_keeps_name_docstring_and_signature(self):
+        assert _Estimator.fit.__name__ == "fit"
+        assert _Estimator.fit.__doc__ == "Fit docstring."
+        assert list(inspect.signature(_Estimator.fit).parameters) == ["self", "X", "y"]
+
+    def test_does_not_run_the_method_when_a_check_fails(self, rng):
+        estimator = _Estimator(is_fitted=False)
+
+        with pytest.raises(NotFittedError):
+            estimator.predict(rng.random((4, 3)))
+
+        assert estimator.calls == 0
+
+    def test_raises_type_error_for_missing_x(self):
+        estimator = _Estimator()
+
+        with pytest.raises(TypeError, match="X"):
+            estimator.predict()  # type: ignore[call-arg]
+
+    def test_raises_type_error_for_unexpected_argument(self, rng):
+        estimator = _Estimator()
+
+        with pytest.raises(TypeError, match="unexpected"):
+            estimator.predict(rng.random((4, 3)), extra=1)  # type: ignore[call-arg]
+
+    def test_does_not_change_the_arrays(self, rng):
+        estimator = _Estimator()
+        X = rng.random((4, 3))
+        expected = X.copy()
+
+        estimator.predict(X)
+
+        np.testing.assert_array_equal(X, expected)
+
+
+class TestValidateDataFitted:
+    def test_raises_not_fitted_error_when_not_fitted(self, rng):
+        estimator = _Estimator(is_fitted=False)
+
+        with pytest.raises(NotFittedError, match="_Estimator"):
+            estimator.predict(rng.random((4, 3)))
+
+    def test_checks_fitted_before_the_arrays(self):
+        estimator = _Estimator(is_fitted=False)
+
+        with pytest.raises(NotFittedError):
+            estimator.predict(np.zeros(4, dtype=np.int64))
+
+    def test_fit_does_not_need_a_fitted_estimator(self, rng):
+        estimator = _Estimator(is_fitted=False)
+
+        result = estimator.fit(rng.random((4, 3)), rng.random(4))
+
+        assert result is estimator
+
+
+class TestValidateDataFeatureMatrix:
+    def test_rejects_1d_x(self, rng):
+        estimator = _Estimator()
+
+        with pytest.raises(ValueError, match="2D"):
+            estimator.predict(rng.random(4))
+
+    def test_rejects_integer_x(self):
+        estimator = _Estimator()
+
+        with pytest.raises(TypeError, match="floating-point"):
+            estimator.predict(np.ones((4, 3), dtype=np.int64))
+
+    def test_rejects_nan_x(self, rng):
+        estimator = _Estimator()
+        X = rng.random((4, 3))
+        X[0, 0] = np.nan
+
+        with pytest.raises(ValueError, match="NaN"):
+            estimator.predict(X)
+
+
+class TestValidateDataNFeatures:
+    def test_rejects_another_number_of_features(self, rng):
+        estimator = _Estimator(n_features=3)
+
+        with pytest.raises(ShapeMismatchError, match="fitted with 3 features"):
+            estimator.predict(rng.random((4, 2)))
+
+    def test_fit_accepts_any_number_of_features(self, rng):
+        estimator = _Estimator(n_features=3)
+
+        estimator.fit(rng.random((4, 9)), rng.random(4))
+
+        assert estimator.calls == 1
+
+    def test_n_features_false_accepts_another_number(self, rng):
+        estimator = _Estimator(n_features=3)
+
+        assert estimator.inverse(rng.random((4, 9))) == "inverted"
+
+    def test_n_features_false_still_checks_fitted(self, rng):
+        estimator = _Estimator(is_fitted=False)
+
+        with pytest.raises(NotFittedError):
+            estimator.inverse(rng.random((4, 3)))
+
+    def test_n_features_false_still_checks_the_matrix(self, rng):
+        estimator = _Estimator()
+
+        with pytest.raises(ValueError, match="2D"):
+            estimator.inverse(rng.random(4))
+
+
+class TestValidateDataTarget:
+    def test_regressor_rejects_integer_y(self, rng):
+        estimator = _Estimator()
+
+        with pytest.raises(TypeError, match="floating-point numbers"):
+            estimator.fit(rng.random((4, 3)), np.arange(4))
+
+    def test_regressor_rejects_nan_y(self, rng):
+        estimator = _Estimator()
+        y = rng.random(4)
+        y[1] = np.nan
+
+        with pytest.raises(ValueError, match="Input y"):
+            estimator.fit(rng.random((4, 3)), y)
+
+    def test_classifier_accepts_integer_y(self, rng):
+        estimator = _Estimator()
+
+        assert estimator.score(rng.random((4, 3)), np.array([0, 1, 0, 1])) == "scored"
+
+    def test_classifier_rejects_float_y(self, rng):
+        estimator = _Estimator()
+
+        with pytest.raises(TypeError, match="y labels must be integers"):
+            estimator.score(rng.random((4, 3)), rng.random(4))
+
+    def test_finds_y_by_keyword(self, rng):
+        estimator = _Estimator()
+
+        with pytest.raises(TypeError, match="y labels"):
+            estimator.score(rng.random((4, 3)), y=rng.random(4))
+
+    def test_rejects_different_sample_counts(self, rng):
+        estimator = _Estimator()
+
+        with pytest.raises(ShapeMismatchError, match=r"\[4, 5\]"):
+            estimator.fit(rng.random((4, 3)), rng.random(5))
+
+    def test_no_y_means_no_sample_count_check(self, rng):
+        estimator = _Estimator()
+
+        assert estimator.predict(rng.random((4, 3))) == "predicted"
+
+
+class TestValidateDataOrder:
+    def test_matrix_is_checked_before_target(self):
+        estimator = _Estimator()
+
+        with pytest.raises(ValueError, match="2D array"):
+            estimator.fit(np.zeros(4), np.zeros(4, dtype=np.int64))
+
+    def test_feature_count_is_checked_before_sample_count(self, rng):
+        estimator = _Estimator(n_features=3)
+
+        with pytest.raises(ShapeMismatchError, match="features"):
+            estimator.score(rng.random((4, 2)), np.array([0, 1, 0, 1, 1]))
+
+    def test_target_is_checked_before_feature_count(self, rng):
+        estimator = _Estimator(n_features=3)
+
+        with pytest.raises(TypeError, match="y labels"):
+            estimator.score(rng.random((4, 2)), rng.random(4))
+
+
+class TestValidateDataWithHyperparams:
+    def test_stacked_decorators_check_both(self, rng):
+        estimator = _Estimator(alpha=1.0, is_fitted=False)
+
+        assert estimator.fit_stacked(rng.random((4, 3))) is estimator
+
+    def test_hyperparameters_are_checked_first(self):
+        estimator = _Estimator(alpha=-1.0)
+
+        with pytest.raises(InvalidParameterError, match="alpha"):
+            estimator.fit_stacked(np.zeros(4, dtype=np.int64))
+
+    def test_arrays_are_checked_when_hyperparameters_are_valid(self):
+        estimator = _Estimator(alpha=1.0)
+
+        with pytest.raises(ValueError, match="2D"):
+            estimator.fit_stacked(np.zeros(4))
