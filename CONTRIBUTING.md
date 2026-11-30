@@ -278,6 +278,40 @@ class _DecisionTreeBase(ABC):
   It checks the named arguments on every call, whether they are passed by position, by keyword
   or left at their default.
 
+### Validating data
+
+The input arrays and the state of the estimator are not checked in the body of a method either.
+The methods of the family base classes that take `X` are decorated with `@validate_data`
+(`pyml/core/validation/decorators.py`), which checks before the method runs:
+
+```python
+@validate_hyperparams
+@validate_data(fit=True, y="classifier")
+def fit(self, X, y, /): ...
+
+@validate_data()
+def predict(self, X, /): ...
+```
+
+- **Order.** The checks run in this order and the first problem is raised: the estimator is
+  fitted, X is a feature matrix, y is a target, X has the feature count of the fit, X and y have
+  the same number of samples. `@validate_hyperparams` goes outside `@validate_data`, so the
+  hyper-parameters are checked before the data, as before.
+- **Arguments.** `fit=True` is for a method that fits: the estimator does not need to be fitted,
+  and the feature count is not compared. `y="classifier"` checks integer labels and
+  `y="regressor"` finite floating-point values, and leaves `y` out for a method with no `y`.
+  `n_features=False` skips the feature count, for `inverse_transform`. The arrays are found by
+  the names `X` and `y` of the parameters of the method.
+- **Functions.** The checks themselves are functions: `validate_feature_matrix`,
+  `validate_target` and `validate_sample_count` in `pyml/core/validation/data_validator.py`,
+  `validate_is_fitted` and `validate_n_features` in
+  `pyml/core/validation/estimator_validator.py`. Code that is not a method of a family base
+  class calls them directly: the K-fold splitters, `Pipeline` and the `inverse_transform` of
+  the scalers.
+- **Not decorated.** `score`, `fit_predict` and `fit_transform` call the decorated methods, so
+  they do not check again. The decorator does not check how it is used; a missing `y=` is caught
+  by the contract test, which fits every estimator with an invalid `y`.
+
 ### Docstrings
 
 - NumPy style. A docstring that contains `.. math::` is a raw string (`r"""`).
@@ -327,15 +361,18 @@ class _DecisionTreeBase(ABC):
 
 Where the tests for validation go:
 
-| What                                                        | Where                                              |
-|:------------------------------------------------------------|:---------------------------------------------------|
-| An invalid value is rejected, before the data, state kept   | the model's `invalid` list in `tests/registry.py`  |
-| The message names the parameter, boundary values accepted   | `TestValidateParams` in the model's test file      |
-| A check that needs the data (`n_clusters > n_samples`)      | `TestFit` in the model's test file                 |
-| A new constraint class                                      | `tests/core/validation/test_constraints.py`        |
-| A new shared option in `options.py`                         | `tests/core/test_options.py`                       |
-| The `validate_params` decorators                            | `tests/core/validation/test_decorators.py`         |
-| The table of a family base class                            | `tests/core/base/test_<family>.py`                 |
+| What                                                      | Where                                               |
+|:----------------------------------------------------------|:----------------------------------------------------|
+| An invalid value is rejected, before the data, state kept | the model's `invalid` list in `tests/registry.py`   |
+| The message names the parameter, boundary values accepted | `TestValidateParams` in the model's test file       |
+| A check that needs the data (`n_clusters > n_samples`)    | `TestFit` in the model's test file                  |
+| A new constraint class                                    | `tests/core/validation/test_constraints.py`         |
+| A new shared option in `options.py`                       | `tests/core/test_options.py`                        |
+| The `validate_params` decorators                          | `tests/core/validation/test_decorators.py`          |
+| The `validate_data` decorator                             | `tests/core/validation/test_decorators.py`          |
+| The checks of arrays (X, y, sample count)                 | `tests/core/validation/test_data_validator.py`      |
+| The checks of the state (fitted, feature count)           | `tests/core/validation/test_estimator_validator.py` |
+| The table of a family base class                          | `tests/core/base/test_<family>.py`                  |
 
 Do not repeat in `TestValidateParams` what the registry already proves.
 
