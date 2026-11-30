@@ -1,11 +1,11 @@
 """Sphinx extension: hide internal base classes from autodoc "Bases:" lines.
 
 Autodoc lists every direct base class of a documented class. For pyml that
-would expose implementation details (``_LinearModelBase``, ``BaseEstimator``,
-``DataValidatorMixin``) that users never need to see. This extension hooks
-into autodoc's ``autodoc-process-bases`` event and replaces each hidden base
-with its nearest visible ancestors: its own parents, and if one of them is
-hidden too, the parents of that one, and so on.
+would expose implementation details (``_LinearModelBase``, ``BaseEstimator``)
+that users never need to see. This extension hooks into autodoc's
+``autodoc-process-bases`` event and replaces each hidden base with its nearest
+visible ancestors: its own parents, and if one of them is hidden too, the
+parents of that one, and so on.
 
 A base is hidden if either:
 
@@ -17,7 +17,7 @@ Usage in ``conf.py``::
 
     sys.path.append(str(Path(__file__).parent / "_ext"))
     extensions = [..., "pyml_hide_bases"]
-    pyml_hidden_bases = {"BaseEstimator", "DataValidatorMixin"}
+    pyml_hidden_bases = {"BaseEstimator"}
 """
 
 from __future__ import annotations
@@ -49,8 +49,8 @@ def unwrap_hidden_bases(bases: list[type], hidden_names: frozenset[str]) -> list
 
     A hidden base is replaced by its own bases, and the replacement is repeated
     for each of them that is hidden too, so no hidden class is left in the
-    result. For example, ``_BaseKFold(ABC, DataValidatorMixin)`` gives ``ABC``,
-    because ``DataValidatorMixin`` is hidden and has no visible parent.
+    result. For example, ``Regressor(ABC, BaseEstimator)`` gives ``ABC``,
+    because ``BaseEstimator`` is hidden and has no visible parent.
 
     The order of the bases is kept and a class that is reached more than once is
     listed once. ``object`` is never added by the unwrapping, so a hidden base

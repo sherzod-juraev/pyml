@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..core.base import Classifier
+from ..core.validation.decorators import validate_data
 from ..tree import DecisionTreeClassifier
 from ._base import _ForestBase
 
@@ -187,6 +188,7 @@ class RandomForestClassifier(_ForestBase[DecisionTreeClassifier], Classifier):
             total[:, cols] += proba
         return total / self.n_estimators
 
+    @validate_data()
     def predict_proba(self, X: FeatureMatrix, /) -> npt.NDArray[np.floating[Any]]:
         """Predict the class probabilities for each sample.
 
@@ -218,9 +220,6 @@ class RandomForestClassifier(_ForestBase[DecisionTreeClassifier], Classifier):
         ShapeMismatchError
             If X has a different number of features than seen in fit.
         """
-        self._check_is_fitted()
-        self._validate_X(X)
-        self._check_n_features(X)
         return self._predict_proba(X)
 
     def _predict(self, X: FeatureMatrix, /) -> ClassificationTarget:

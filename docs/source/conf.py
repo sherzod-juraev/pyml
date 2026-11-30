@@ -306,7 +306,9 @@ latex_table_style = ["booktabs", "colorrows"]
 # --- Autodoc Base Filtering --- #
 # Base classes that pyml_hide_bases leaves out of the "Bases:" lines, see _ext/pyml_hide_bases.py.
 # The private bases (_LinearModelBase and the like) are hidden too.
-pyml_hidden_bases = {"BaseEstimator", "DataValidatorMixin"}
+pyml_hidden_bases = {
+    "BaseEstimator",
+}
 
 # --- Sphinx-gallery --- #
 # The example scripts live in <repo>/examples/<family>/ and are plain Python files. Every
@@ -315,9 +317,7 @@ pyml_hidden_bases = {"BaseEstimator", "DataValidatorMixin"}
 # docs/source/examples/index.rst, otherwise the build warns.
 _EXAMPLES = Path(__file__).parents[2] / "examples"
 _FAMILIES = (
-    sorted(p.name for p in _EXAMPLES.iterdir() if any(p.glob("*.py")))
-    if _EXAMPLES.is_dir()
-    else []
+    sorted(p.name for p in _EXAMPLES.iterdir() if any(p.glob("*.py"))) if _EXAMPLES.is_dir() else []
 )
 # Groups of the example cards on the index page of a family, see _ext/pyml_gallery_groups.py.
 # (heading, one sentence, scripts in the order of the cards). A family without an entry keeps

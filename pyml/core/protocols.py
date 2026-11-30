@@ -339,3 +339,25 @@ class SupportsParamConstraints(Protocol):
     """
 
     _param_constraints: ClassVar[dict[str, Constraint[Any]]]
+
+
+class SupportsDataValidation(Protocol):
+    """An estimator that keeps the state which the data checks read.
+
+    Matches every estimator, because ``BaseEstimator`` sets ``is_fitted_`` and the
+    ``fit`` methods set ``n_features_in_``. ``validate_data`` and the functions of
+    ``estimator_validator`` need only these two attributes, so it is the bound of the
+    type of ``self`` there. The protocol is meant for type checking and has no
+    ``isinstance`` check.
+
+    Attributes
+    ----------
+    is_fitted_ : bool
+        Whether ``fit`` has been called.
+    n_features_in_ : int
+        The number of features seen during ``fit``. It exists only after ``fit``, and the
+        checks that read it run only on a fitted estimator.
+    """
+
+    is_fitted_: bool
+    n_features_in_: int

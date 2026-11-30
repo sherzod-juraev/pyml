@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..core.base import Transformer
+from ..core.validation.estimator_validator import validate_n_features
 
 if TYPE_CHECKING:
     from ..core.dtypes import FeatureMatrix
@@ -89,6 +90,9 @@ class StandardScaler(Transformer):
     def _inverse_transform(self, X: FeatureMatrix, /) -> FeatureMatrix:
         """Reverse standardization, mapping data back to its original scale.
 
+        The base ``inverse_transform`` does not check the feature count of X,
+        so it is checked here, against the number of features seen in fit.
+
         Parameters
         ----------
         X : FeatureMatrix
@@ -104,5 +108,5 @@ class StandardScaler(Transformer):
         ShapeMismatchError
             If X's feature count doesn't match the one seen during fit.
         """
-        self._check_n_features(X)
+        validate_n_features(self, X)
         return X * (self.std_ + 1e-10) + self.mean_

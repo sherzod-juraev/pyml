@@ -11,8 +11,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from ...metrics import r2_score
-from ..validation.data_validator import DataValidatorMixin
-from ..validation.decorators import validate_hyperparams
+from ..validation.decorators import validate_data, validate_hyperparams
 from .estimator import BaseEstimator
 
 if TYPE_CHECKING:
@@ -21,7 +20,7 @@ if TYPE_CHECKING:
     from ..dtypes import FeatureMatrix, RegressionTarget
 
 
-class Regressor(ABC, BaseEstimator, DataValidatorMixin):
+class Regressor(ABC, BaseEstimator):
     """Abstract base class for all pyml regressors.
 
     Subclasses implement _fit and _predict with their model-specific
@@ -45,6 +44,7 @@ class Regressor(ABC, BaseEstimator, DataValidatorMixin):
         """
 
     @validate_hyperparams
+    @validate_data(fit=True, y="regressor")
     def fit(self, X: FeatureMatrix, y: RegressionTarget, /) -> Self:
         """Validate inputs, fit the regressor, and mark it as fitted.
 
@@ -63,17 +63,14 @@ class Regressor(ABC, BaseEstimator, DataValidatorMixin):
         Raises
         ------
         ValueError
-            If X or y fail shape/dtype/finiteness validation.
+            If X is not 2D, y is not 1D, or X or y contains NaN or infinity.
         TypeError
-            If X or y have an invalid dtype.
+            If X or y is not of floating-point type.
         ShapeMismatchError
             If X and y have a different number of samples.
         InvalidParameterError
             If a hyper-parameter has an invalid value.
         """
-        self._validate_X(X)
-        self._validate_y_numeric(y)
-        self._validate_X_y_samples(X, y)
         self._set_n_features(X)
         self._fit(X, y)
         self.is_fitted_ = True
@@ -96,6 +93,7 @@ class Regressor(ABC, BaseEstimator, DataValidatorMixin):
             Predicted continuous values of shape (n_samples,).
         """
 
+    @validate_data()
     def predict(self, X: FeatureMatrix, /) -> RegressionTarget:
         """Validate input and generate predictions.
 
@@ -114,13 +112,12 @@ class Regressor(ABC, BaseEstimator, DataValidatorMixin):
         NotFittedError
             If the estimator has not been fitted yet.
         ValueError
-            If X fails shape/dtype/finiteness validation.
+            If X is not 2D or contains NaN or infinity.
+        TypeError
+            If X is not of floating-point type.
         ShapeMismatchError
             If X's feature count doesn't match the one seen during fit.
         """
-        self._check_is_fitted()
-        self._validate_X(X)
-        self._check_n_features(X)
         return self._predict(X)
 
     def score(self, X: FeatureMatrix, y: RegressionTarget, /) -> float:

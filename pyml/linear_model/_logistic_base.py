@@ -17,6 +17,7 @@ import numpy as np
 
 from ..core.base import Classifier
 from ..core.validation.constraints import Integer, NonNegative, Positive
+from ..core.validation.decorators import validate_data
 
 if TYPE_CHECKING:
     from typing import Any, ClassVar
@@ -282,6 +283,7 @@ class _LogisticRegressionBase(Classifier):
         y_pred: ClassificationTarget = self.classes_[(pred >= 0.5).astype(int)]
         return y_pred
 
+    @validate_data()
     def predict_proba(self, X: FeatureMatrix, /) -> _FloatArray:
         """Predict the probability of the positive class for each sample.
 
@@ -310,9 +312,6 @@ class _LogisticRegressionBase(Classifier):
         ShapeMismatchError
             If X has a different number of features than seen in fit.
         """
-        self._check_is_fitted()
-        self._validate_X(X)
-        self._check_n_features(X)
         return self._predict_proba(X)
 
     def _predict_proba(self, X: FeatureMatrix, /) -> _FloatArray:

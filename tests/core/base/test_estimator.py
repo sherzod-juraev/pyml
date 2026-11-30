@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from pyml.core.base.estimator import BaseEstimator
-from pyml.core.exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
+from pyml.core.exceptions import InvalidParameterError
 from pyml.core.validation.constraints import Constraint, Integer, NonNegative, Positive
 
 
@@ -35,23 +35,6 @@ class TestInit:
     def test_is_fitted_starts_false(self):
         estimator = _DummyEstimator()
         assert estimator.is_fitted_ is False
-
-
-class TestCheckIsFitted:
-    def test_raises_not_fitted_error_when_not_fitted(self):
-        estimator = _DummyEstimator()
-        with pytest.raises(NotFittedError):
-            estimator._check_is_fitted()
-
-    def test_does_not_raise_when_fitted(self):
-        estimator = _DummyEstimator()
-        estimator.is_fitted_ = True
-        estimator._check_is_fitted()
-
-    def test_not_fitted_error_message_mentions_class_name(self):
-        estimator = _DummyEstimator()
-        with pytest.raises(NotFittedError, match="_DummyEstimator"):
-            estimator._check_is_fitted()
 
 
 class TestGetParams:
@@ -119,25 +102,6 @@ class TestSetNFeatures:
         estimator._set_n_features(np.zeros((10, 4)))
         estimator._set_n_features(np.zeros((5, 7)))
         assert estimator.n_features_in_ == 7
-
-
-class TestCheckNFeatures:
-    def test_does_not_raise_when_feature_count_matches(self):
-        estimator = _DummyEstimator()
-        estimator._set_n_features(np.zeros((10, 4)))
-        estimator._check_n_features(np.zeros((3, 4)))
-
-    def test_raises_shape_mismatch_error_when_feature_count_differs(self):
-        estimator = _DummyEstimator()
-        estimator._set_n_features(np.zeros((10, 4)))
-        with pytest.raises(ShapeMismatchError):
-            estimator._check_n_features(np.zeros((3, 5)))
-
-    def test_shape_mismatch_error_message_mentions_class_name(self):
-        estimator = _DummyEstimator()
-        estimator._set_n_features(np.zeros((10, 4)))
-        with pytest.raises(ShapeMismatchError, match="_DummyEstimator"):
-            estimator._check_n_features(np.zeros((3, 5)))
 
 
 class TestParamConstraints:
