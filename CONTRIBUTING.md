@@ -226,41 +226,57 @@ first, so it runs every script each time.
 
 ### Validating hyper-parameters
 
-`DataValidatorMixin` (`pyml/core/validation/data_validator.py`) defines a no-op hook,
-`_validate_params(self) -> None`. The `fit` of every family base class (`Regressor`,
-`Classifier`, `Transformer`, `Clusterer`) calls it as its first line, before the data is
-checked and before any state is stored. A model with hyper-parameters overrides the hook:
+A model does not contain checking code. It declares what each hyper-parameter may hold in a
+class-level table, `_param_constraints`, which maps the name of an `__init__` parameter to a
+constraint from `pyml/core/validation/constraints.py`:
 
 ```python
-def _validate_params(self) -> None:
-    """Validate ``alpha`` and ``l1_ratio``."""
-    super()._validate_params()  # keep the checks of the parent class
-    check_non_negative("alpha", self.alpha, finite=True)
-    check_in_range("l1_ratio", self.l1_ratio, 0, 1)
+class _DecisionTreeBase(ABC):
+    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
+        "max_depth": Integer(minimum=0),
+        "min_impurity_decrease": NonNegative(),
+        "random_state": OrNone(Integer(minimum=0)),
+    }
 ```
 
-- **Where a check comes from.** A check that several models can use lives in
-  `pyml/core/validation/param_checks.py`: `check_positive`, `check_non_negative`, `check_at_least`,
-  `check_in_range`, `check_choice`, `check_integer` and the `DISTANCE_METRICS` tuple. Import them
-  with `from ..core.validation.param_checks import ...`. A check that only one model needs is
-  written directly in that model's hook, with `raise InvalidParameterError(...)`. If a second model
-  needs the same check, move it to `param_checks.py` together with its tests.
-- **What goes in the hook.** Only checks that do not need the data, such as the range of a
-  parameter or the choice between fixed options. They are written so that NaN is rejected
-  (`not x >= 0`, never `x < 0`). A check that needs the data, such as `n_clusters` against
-  `n_samples`, stays in `_fit`.
-- **Always call `super()._validate_params()` first** when a parent class also overrides the hook,
-  or its checks are silently skipped. `_DecisionTreeBase` is the one exception to the plain
-  `super()` call: it is a plain `ABC` in front of the family base in the MRO, so mypy cannot see
-  the method and the call is `cast(Any, super())._validate_params()`.
-- **Integers are checked for type, other parameters for range.** A parameter that counts
-  something (`max_depth`, `n_clusters`, `max_iter`, `n_neighbors`, `random_state`, ...) is checked
-  with `check_integer(name, value, minimum=...)`, which rejects floats such as `3.0` and `bool`.
-  Float and string parameters are checked for range or choice only, and parameters for which any
-  value makes sense (`fit_intercept`) are not checked at all. See
-  [Known trade-offs](docs/README.md#known-trade-offs).
-- The hook has a full docstring (interrogate counts private members), and `Raises` lists
-  `InvalidParameterError`.
+- **How it runs.** The `fit` of every family base class (`Regressor`, `Classifier`,
+  `Transformer`, `Clusterer`) is decorated with `@validate_hyperparams`
+  (`pyml/core/validation/decorators.py`). On each call it checks the attribute of `self` that
+  has the name of each table entry, in table order, and raises `InvalidParameterError` at the
+  first violation. This happens before the data is checked and before any state is stored. The
+  table is read at call time, so one decorator on a base class serves every subclass.
+- **Where the table goes.** In the class whose `__init__` takes the parameters. When a class is
+  created, `BaseEstimator.__init_subclass__` merges the tables of all its bases over the MRO,
+  plain `ABC` bases and mixins included, and lets the entries of the subclass override those of
+  its bases. A subclass therefore declares only what it adds or changes. Do not copy an entry
+  that a base already declares.
+- **Constraints.** `Integer(minimum=...)` rejects floats such as `3.0` and `bool`.
+  `NonNegative(finite=...)`, `Positive(finite=...)` and `InRange(low=..., high=...)` check a
+  number, and `Choice(options)` a string from a fixed set. `Bool()` accepts Python and NumPy
+  booleans. `OrNone(inner)` also allows `None`, and `AnyOf(*options)` accepts a value when any
+  one of its options does, as in `AnyOf(OrNone(Integer(minimum=1)), Choice(...))` for a
+  parameter that is an integer, `None` or a name. Every numeric constraint rejects NaN, because
+  its comparison is written so that NaN fails it. A new kind of rule is a new `Constraint`
+  subclass, with its tests in `tests/core/validation/test_constraints.py`.
+- **Options shared by models.** A fixed set of strings that several models accept lives in
+  `pyml/core/options.py` as a `Literal` alias for the annotation and a `Choice` built from it
+  with `get_args`, for example `DistanceMetric` and `DISTANCE_METRIC`. Prefix the name with the
+  family when only one family uses the option. Build the `Choice` from the `Literal` of the
+  names alone: `get_args` of a union such as `Literal["sqrt"] | int | None` returns the members
+  of the union, not the names.
+- **Imports.** The constraints in a table are values that exist when the class is created, not
+  annotations, so import them normally even in a module with
+  `from __future__ import annotations`. Only the names used in annotations alone (`ClassVar`,
+  `Any`, `Constraint`) may go under `if TYPE_CHECKING:`.
+- **What goes in the table.** Only checks that do not need the data. A check that needs the data,
+  such as `n_clusters` against `n_samples`, stays in `_fit`. A parameter that is deliberately
+  not checked is listed in `UNVALIDATED_PARAMS` in `tests/test_estimator_contract.py`, with the
+  reason in [Known trade-offs](docs/README.md#known-trade-offs); the contract test fails when a
+  parameter has neither a constraint nor an entry there.
+- **Functions.** A function or method that is not the `fit` of an estimator, such as the
+  `__init__` of a splitter, uses `@validate_params(name=constraint, ...)` from the same module.
+  It checks the named arguments on every call, whether they are passed by position, by keyword
+  or left at their default.
 
 ### Docstrings
 
@@ -316,8 +332,10 @@ Where the tests for validation go:
 | An invalid value is rejected, before the data, state kept   | the model's `invalid` list in `tests/registry.py`  |
 | The message names the parameter, boundary values accepted   | `TestValidateParams` in the model's test file      |
 | A check that needs the data (`n_clusters > n_samples`)      | `TestFit` in the model's test file                 |
-| A new helper in `param_checks.py`                           | `tests/core/validation/test_param_checks.py`       |
-| The hook in a family base class                             | `tests/core/base/test_<family>.py`                 |
+| A new constraint class                                      | `tests/core/validation/test_constraints.py`        |
+| A new shared option in `options.py`                         | `tests/core/test_options.py`                       |
+| The `validate_params` decorators                            | `tests/core/validation/test_decorators.py`         |
+| The table of a family base class                            | `tests/core/base/test_<family>.py`                 |
 
 Do not repeat in `TestValidateParams` what the registry already proves.
 
@@ -386,9 +404,9 @@ Each release has its own page, `docs/source/changelog/X.Y.Z.rst`, listed in the 
 1. Decide the math and the architecture first: which base class, and whether a shared
    private base is justified.
 2. Implement it in `pyml/<family>/` with a lazy-loading `__init__.py` and `__init__.pyi`.
-3. If the model has hyper-parameters, override `_validate_params` as described in
-   [Validating hyper-parameters](#validating-hyper-parameters). Reuse a helper from
-   `pyml/core/validation/param_checks.py` when one fits.
+3. If the model has hyper-parameters, declare `_param_constraints` as described in
+   [Validating hyper-parameters](#validating-hyper-parameters). Reuse a constraint from
+   `pyml/core/validation/constraints.py` or an option from `pyml/core/options.py` when one fits.
 4. Write the docstrings following the conventions above.
 5. Write the tests in `tests/<family>/`: add the model to `tests/registry.py` with its defaults
    and its invalid parameter sets, and add a `TestValidateParams` class only for what the

@@ -128,15 +128,16 @@ library needs to work around.
 - **API Reference is not alphabetical.** Pages under `api-reference/` go supervised, then unsupervised,
   then utilities (Core, Linear Model, Naive Bayes, Neighbors, Tree, Ensemble, Cluster, Preprocessing,
   Model Selection, Metrics). The `examples/` gallery uses the same order, for consistency.
-- **Only integer hyper-parameters are checked for type.** `fit` rejects out-of-range values with
-  `InvalidParameterError` (a negative `alpha`, `n_clusters=0`), and integer parameters are also
-  checked for type, so `n_clusters=2.5`, `max_iter="10"` and `max_depth=3.0` are rejected too.
-  Float and string parameters get no dedicated type check: `alpha="1"` fails with a plain
-  `TypeError` from the comparison. Type checks on every constructor were left out to keep the
-  estimators small. `fit_intercept` and `outlier_label` are not validated at all, since any value
-  is meaningful for them.
+- **Only integer and boolean hyper-parameters are checked for type.** `fit` rejects out-of-range
+  values with `InvalidParameterError` (a negative `alpha`, `n_clusters=0`), and integer and
+  boolean parameters are also checked for type, so `n_clusters=2.5`, `max_iter="10"`,
+  `max_depth=3.0` and `bootstrap=1` are rejected too. Float parameters get no dedicated type
+  check: `alpha="1"` fails with a plain `TypeError` from the comparison. Type checks on every
+  constructor were left out to keep the estimators small. `fit_intercept` and `outlier_label` are
+  not validated at all yet: checking them changes behaviour, so it is decided in its own issue
+  (see `UNVALIDATED_PARAMS` in `tests/test_estimator_contract.py`).
 - **`train_test_split` raises `ValueError`, not `InvalidParameterError`.** It is a function, not an
-  estimator, so it does not use the `_validate_params` hook; it validates its own arguments and
+  estimator, so it does not declare `_param_constraints`; it validates its own arguments and
   raises `ValueError` (and `TypeError`). `InvalidParameterError` is not a subclass of
   `ValueError`, so code that handles errors from both an estimator's `fit` and `train_test_split`
   has to catch both. A NaN `test_size` or a negative `random_state` is also a plain `ValueError`.
