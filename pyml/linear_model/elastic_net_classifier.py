@@ -184,33 +184,40 @@ class ElasticNetClassifier(_LogisticRegressionBase):
         self.alpha: float = alpha
         self.l1_ratio: float = l1_ratio
 
-    def _penalty_loss(self) -> float:
+    def _penalty_loss(self, coef: _FloatArray, /) -> float:
         r"""Compute the combined L1/L2 penalty term.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
         float
-            The value of alpha * (l1_ratio * sum(abs(``coef_``)) +
-            (1 - l1_ratio) / 2 * sum(``coef_`` ** 2)).
+            The value of alpha * (l1_ratio * sum(abs(``coef``)) +
+            (1 - l1_ratio) / 2 * sum(``coef`` ** 2)).
         """
         return float(
             self.alpha
-            * (
-                self.l1_ratio * np.abs(self.coef_).sum()
-                + ((1 - self.l1_ratio) / 2) * (self.coef_**2).sum()
-            )
+            * (self.l1_ratio * np.abs(coef).sum() + ((1 - self.l1_ratio) / 2) * (coef**2).sum())
         )
 
-    def _penalty_gradient(self) -> _FloatArray:
-        r"""Compute the subgradient of the combined L1/L2 penalty with respect to ``coef_``.
+    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray:
+        r"""Compute the subgradient of the combined L1/L2 penalty with respect to ``coef``.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
         FloatArray
-            The value of alpha * (l1_ratio * sign(``coef_``) +
-            (1 - l1_ratio) * ``coef_``), of shape (n_features,). sign(0) is
+            The value of alpha * (l1_ratio * sign(``coef``) +
+            (1 - l1_ratio) * ``coef``), of shape (n_features,). sign(0) is
             taken as 0.
         """
-        l1_term = self.alpha * (self.l1_ratio * np.sign(self.coef_))
-        l2_term = self.alpha * ((1 - self.l1_ratio) * self.coef_)
+        l1_term = self.alpha * (self.l1_ratio * np.sign(coef))
+        l2_term = self.alpha * ((1 - self.l1_ratio) * coef)
         return l1_term + l2_term

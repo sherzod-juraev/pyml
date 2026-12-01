@@ -13,6 +13,17 @@ from pyml.linear_model import (
 
 BINARY_CLASSIFIERS = [LogisticRegression, RidgeClassifier, LassoClassifier, ElasticNetClassifier]
 
+COEF = np.array([1.5, -2.0, 0.5])
+PENALTIES = [
+    (LogisticRegression(), 0.0),
+    (RidgeClassifier(alpha=0.5), 0.5 * np.sum(COEF**2)),
+    (LassoClassifier(alpha=0.5), 0.5 * np.sum(np.abs(COEF))),
+    (
+        ElasticNetClassifier(alpha=0.5, l1_ratio=0.3),
+        0.5 * (0.3 * np.sum(np.abs(COEF)) + 0.7 / 2 * np.sum(COEF**2)),
+    ),
+]
+
 
 class TestFit:
     def test_separates_linearly_separable_classes(self, two_blobs):
@@ -63,6 +74,69 @@ class TestFit:
 
         assert model.intercept_ == 0.0
         assert model.score(X, y) > 0.95
+
+    @pytest.mark.parametrize("cls", BINARY_CLASSIFIERS)
+    def test_failure_while_fitting_keeps_the_previous_model(self, two_blobs, cls, monkeypatch):
+        X, y = two_blobs()
+        model = cls().fit(X, y)
+        classes = model.classes_.copy()
+        coef, intercept, n_iter = model.coef_.copy(), model.intercept_, model.n_iter_
+        before = model.predict_proba(X)
+        original = cls._compute_gradient
+        calls = 0
+
+        def fail_on_third_call(self, X, residuals, coef, /):
+            nonlocal calls
+            calls += 1
+            if calls == 3:
+                raise RuntimeError("boom")
+            return original(self, X, residuals, coef)
+
+        monkeypatch.setattr(cls, "_compute_gradient", fail_on_third_call)
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(X, y + 5)
+
+        assert np.array_equal(model.classes_, classes)
+        assert np.array_equal(model.coef_, coef)
+        assert model.intercept_ == intercept
+        assert model.n_iter_ == n_iter
+        assert np.array_equal(model.predict_proba(X), before)
+
+    @pytest.mark.parametrize("cls", BINARY_CLASSIFIERS)
+    def test_failure_in_first_fit_leaves_the_model_unfitted(self, two_blobs, cls, monkeypatch):
+        X, y = two_blobs()
+        original = cls._compute_gradient
+        calls = 0
+
+        def fail_on_third_call(self, X, residuals, coef, /):
+            nonlocal calls
+            calls += 1
+            if calls == 3:
+                raise RuntimeError("boom")
+            return original(self, X, residuals, coef)
+
+        monkeypatch.setattr(cls, "_compute_gradient", fail_on_third_call)
+        model = cls()
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(X, y)
+
+        assert model.is_fitted_ is False
+        for name in ("classes_", "coef_", "intercept_", "n_iter_", "n_features_in_"):
+            assert not hasattr(model, name)
+
+
+class TestLoss:
+    @pytest.mark.parametrize(("model", "penalty"), PENALTIES)
+    def test_loss_is_the_log_loss_plus_the_penalty_of_the_given_coefficients(self, model, penalty):
+        y_true = np.array([1.0, 0.0, 1.0, 0.0])
+        y_pred = np.array([0.9, 0.2, 0.6, 0.5])
+        log_loss = -(np.log(0.9) + np.log(0.8) + np.log(0.6) + np.log(0.5)) / 4
+
+        result = model._compute_loss(y_true, y_pred, COEF)
+
+        assert result == pytest.approx(log_loss + penalty)
 
 
 class TestLabels:
