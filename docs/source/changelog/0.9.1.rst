@@ -1,0 +1,51 @@
+0.9.1
+=====
+
+Changed
+-------
+
+- ``RandomForestClassifier`` and ``RandomForestRegressor`` report an invalid ``max_features``
+  with one message that lists every accepted form. Before, the forest built a probe tree to
+  check it. The messages of all other parameters are the same. (#116)
+
+Fixed
+-----
+
+- A ``fit`` that raises no longer leaves the estimator half-updated. Before, ``n_features_in_``
+  was stored before the model-specific fitting step ran in ``KMeans``, ``DBSCAN``,
+  ``KNeighborsClassifier``, ``KNeighborsRegressor``, the decision trees, the random forests and
+  the logistic models, so a failed refit left the previous model with the number of features of
+  the failed call. It is now stored only after the fit has succeeded, and a first fit that fails
+  leaves the estimator unfitted. (#120)
+- ``LinearRegression``, ``Ridge``, ``Lasso`` and ``ElasticNet`` keep ``coef_``, ``intercept_``
+  and ``n_iter_`` of the previous fit when the loss diverges and ``fit`` raises ``ValueError``.
+  Before, the diverging values had already replaced them. The logistic models, the decision
+  tree classifier and the random forests do the same for ``classes_``, ``coef_``,
+  ``intercept_``, ``n_iter_``, ``tree_`` and ``estimators_``: they are stored together when the
+  fit is done, so an error in the middle of the fit changes none of them. (#120)
+
+Documentation
+-------------
+
+- The parameter descriptions no longer repeat the default value that Sphinx adds from the
+  signature, and ``CONTRIBUTING.md`` asks for it. (#108)
+- The performance notes of the decision trees and of ``RadiusNeighborsClassifier`` and
+  ``RadiusNeighborsRegressor`` describe the cumulative-sum split search and the blocked
+  distance computation instead of the old per-candidate and per-query-point cost. (#112)
+
+Development
+-----------
+
+- The validation code lives in ``pyml/core/validation/``: the constraint classes, the
+  ``validate_hyperparams`` and ``validate_params`` decorators, the ``validate_data`` decorator
+  and the plain validation functions. Each estimator declares its hyper-parameters in a
+  ``_param_constraints`` table, and ``DataValidatorMixin``, the ``_validate_params`` hook and
+  ``param_checks.py`` are gone. They were not public API. (#114, #116, #118)
+- The linear and logistic models compute in local values while they fit: the loss, gradient and
+  penalty hooks take the coefficients as an argument, and the pure functions ``linear_output``
+  and ``positive_probability`` live in ``pyml/linear_model/_functions.py``. The logistic loss
+  uses ``_log_loss`` from ``pyml.metrics.classification``. (#120)
+- The tree builds its nodes with a ``context`` argument, and the tree and forest bases store
+  their fitted attributes in an ``_after_build`` hook. (#120)
+- Tests for the ``pyml_hide_bases`` documentation extension, and ``sphinx`` in the
+  ``dev-types`` group so that ``mypy tests`` can read it. (#110)
