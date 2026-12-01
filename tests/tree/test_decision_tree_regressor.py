@@ -168,6 +168,25 @@ class TestFit:
 
         assert np.array_equal(model.predict(X), expected)
 
+    def test_failure_while_growing_keeps_the_fitted_tree(self, rng, monkeypatch):
+        X = rng.uniform(0, 10, size=(30, 3))
+        y = rng.uniform(0, 10, size=30)
+        model = DecisionTreeRegressor(max_depth=3).fit(X, y)
+        before = model.predict(X)
+        tree, flat = model.tree_, model._flat
+
+        def failing(self, y, context):
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(DecisionTreeRegressor, "_make_leaf", failing)
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(X, y * 2.0)
+
+        assert model.tree_ is tree
+        assert model._flat is flat
+        assert np.array_equal(model.predict(X), before)
+
     def test_rejected_max_features_keeps_the_fitted_tree(self, rng):
         X = rng.uniform(0, 10, size=(30, 3))
         y = rng.uniform(0, 10, size=30)
@@ -191,7 +210,7 @@ class TestBestSplit:
         n = y.shape[0]
         n_left = np.arange(1, n)
 
-        result = model._weighted_child_impurity(y, n_left / n, (n - n_left) / n)
+        result = model._weighted_child_impurity(y, n_left / n, (n - n_left) / n, None)
 
         expected = [(i / n) * np.var(y[:i]) + ((n - i) / n) * np.var(y[i:]) for i in range(1, n)]
         assert np.allclose(result, expected, rtol=0, atol=1e-9)
@@ -202,7 +221,7 @@ class TestBestSplit:
         y = X[:, 0] * 2 + rng.normal(scale=0.5, size=60) + shift
         model = DecisionTreeRegressor(max_depth=3)
 
-        result = model._best_split(X, y, rng)
+        result = model._best_split(X, y, rng, None)
 
         _, _, best_gain = exhaustive_best_split(model, X, y)
         assert result is not None
@@ -217,7 +236,7 @@ class TestBestSplit:
         y = X[:, 1] + rng.normal(scale=0.5, size=80)
         model = DecisionTreeRegressor(max_depth=3)
 
-        result = model._best_split(X, y, rng)
+        result = model._best_split(X, y, rng, None)
 
         _, _, best_gain = exhaustive_best_split(model, X, y)
         assert result is not None
@@ -230,8 +249,8 @@ class TestBestSplit:
         y = rng.integers(0, 10, size=50)
         model = DecisionTreeRegressor(max_depth=3)
 
-        with_integers = model._best_split(X, y, rng)
-        with_floats = model._best_split(X, y.astype(np.float64), rng)
+        with_integers = model._best_split(X, y, rng, None)
+        with_floats = model._best_split(X, y.astype(np.float64), rng, None)
 
         assert with_integers == with_floats
 
@@ -240,7 +259,7 @@ class TestBestSplit:
         y = np.array([0.0, 1.0, 1.0, 0.0])
         model = DecisionTreeRegressor(max_depth=3)
 
-        result = model._best_split(X, y, np.random.default_rng(0))
+        result = model._best_split(X, y, np.random.default_rng(0), None)
 
         assert result is not None
         assert result[1] == pytest.approx(0.5)
@@ -250,7 +269,7 @@ class TestBestSplit:
         y = np.array([0.0, 0.0, 5.0, 5.0])
         model = DecisionTreeRegressor(max_depth=3)
 
-        result = model._best_split(X, y, np.random.default_rng(0))
+        result = model._best_split(X, y, np.random.default_rng(0), None)
 
         assert result is not None
         assert result[0] == 0
@@ -260,7 +279,7 @@ class TestBestSplit:
         y = np.array([0.0, 0.0, 5.0, 5.0])
         model = DecisionTreeRegressor(max_depth=3)
 
-        result = model._best_split(X, y, np.random.default_rng(0))
+        result = model._best_split(X, y, np.random.default_rng(0), None)
 
         assert result is not None
         assert result[0] == 1
@@ -271,7 +290,7 @@ class TestBestSplit:
         y = np.array([1.0, 2.0, 3.0, 4.0])
         model = DecisionTreeRegressor(max_depth=3)
 
-        result = model._best_split(X, y, np.random.default_rng(0))
+        result = model._best_split(X, y, np.random.default_rng(0), None)
 
         assert result is None
 

@@ -142,36 +142,58 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
         vals, counts = np.unique(y, return_counts=True)
         return int(vals[np.argmax(counts)])
 
-    def _before_build(self, y: ClassificationTarget, /) -> None:
-        """Set ``classes_``, the order in which the leaves count the classes.
+    def _before_build(self, y: ClassificationTarget, /) -> ClassificationTarget:
+        """Return the classes, the order in which the leaves count the classes.
+
+        The classes are the context of the build: they go down to the leaves
+        and to the split search, and are stored in ``classes_`` only when the
+        tree is complete, see ``_after_build``.
 
         Parameters
         ----------
         y : ClassificationTarget
             Class labels of shape (n_samples,).
-        """
-        self.classes_ = np.unique(y)
 
-    def _make_leaf(self, y: ClassificationTarget, /) -> _Node:
+        Returns
+        -------
+        ClassificationTarget
+            The sorted distinct labels of y.
+        """
+        return np.unique(y)
+
+    def _after_build(self, context: ClassificationTarget, /) -> None:
+        """Store the classes of the build in ``classes_``.
+
+        It runs together with the store of the tree, so a fit that fails keeps
+        the previous classes.
+
+        Parameters
+        ----------
+        context : ClassificationTarget
+            The classes that ``_before_build`` returned.
+        """
+        self.classes_ = context
+
+    def _make_leaf(self, y: ClassificationTarget, context: ClassificationTarget, /) -> _Node:
         """Create a leaf that also counts the samples of each class.
 
         Parameters
         ----------
         y : ClassificationTarget
             Class labels at this leaf, of shape (n_samples,).
+        context : ClassificationTarget
+            The classes of the build, sorted, of shape (n_classes,).
 
         Returns
         -------
         _Node
             A leaf holding the majority class and, in ``counts``, the number
-            of samples of each class of ``classes_``.
+            of samples of each class of the context.
         """
-        leaf = super()._make_leaf(y)
-        # searchsorted maps each label to its position in classes_ (which is sorted);
+        leaf = super()._make_leaf(y, context)
+        # searchsorted maps each label to its position in the classes (which are sorted);
         # minlength keeps a column of zeros for classes absent from this leaf.
-        leaf.counts = np.bincount(
-            np.searchsorted(self.classes_, y), minlength=self.classes_.shape[0]
-        )
+        leaf.counts = np.bincount(np.searchsorted(context, y), minlength=context.shape[0])
         return leaf
 
     @validate_data()
@@ -264,6 +286,7 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
         y_sorted: ClassificationTarget,
         w_left: _FloatArray,
         w_right: _FloatArray,
+        context: ClassificationTarget,
         /,
     ) -> _FloatArray:
         """Compute the weighted Gini impurity of every split of one feature.
@@ -272,7 +295,7 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
         counts of the left child for every split at once. The counts of the
         right child are the totals minus the left counts. A class that does
         not occur at the node has a count of 0 and does not change the
-        impurity. ``classes_`` must already be set.
+        impurity.
 
         Parameters
         ----------
@@ -285,6 +308,8 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
         w_right : FloatArray
             Share of the samples that go right in each split, of shape
             (n_samples - 1,).
+        context : ClassificationTarget
+            The classes of the build, sorted, of shape (n_classes,).
 
         Returns
         -------
@@ -292,7 +317,7 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
             The weighted sum of the two child Gini impurities of each split,
             of shape (n_samples - 1,).
         """
-        onehot = y_sorted[:, None] == self.classes_
+        onehot = y_sorted[:, None] == context
         cum = np.cumsum(onehot, axis=0).astype(np.float64)
         total = cum[-1]
         left = cum[:-1]

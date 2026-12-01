@@ -141,6 +141,25 @@ class TestFit:
 
         assert np.array_equal(model.classes_, [0, 1])
 
+    def test_failure_while_growing_keeps_the_fitted_tree_and_classes(self, rng, monkeypatch):
+        X = rng.uniform(0, 10, size=(30, 3))
+        model = DecisionTreeClassifier(max_depth=3).fit(X, np.array([0, 1] * 15))
+        before = model.predict(X)
+        tree, flat = model.tree_, model._flat
+
+        def failing(self, y, context):
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(DecisionTreeClassifier, "_make_leaf", failing)
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(X, np.array([5, 6, 7] * 10))
+
+        assert np.array_equal(model.classes_, [0, 1])
+        assert model.tree_ is tree
+        assert model._flat is flat
+        assert np.array_equal(model.predict(X), before)
+
     def test_flat_counts_are_those_of_the_leaves(self, rng, preorder_nodes):
         X = rng.uniform(0, 10, size=(90, 2))
         y = rng.choice([2, 5, 9], size=90)
@@ -208,11 +227,11 @@ class TestBestSplit:
     def test_weighted_child_impurity_matches_the_impurity_of_each_part(self, rng, labels):
         y = rng.choice(labels, size=40)
         model = DecisionTreeClassifier(max_depth=3)
-        model._before_build(y)
+        context = model._before_build(y)
         n = y.shape[0]
         n_left = np.arange(1, n)
 
-        result = model._weighted_child_impurity(y, n_left / n, (n - n_left) / n)
+        result = model._weighted_child_impurity(y, n_left / n, (n - n_left) / n, context)
 
         expected = [
             (i / n) * model._split_quality(y[:i]) + ((n - i) / n) * model._split_quality(y[i:])
@@ -224,9 +243,9 @@ class TestBestSplit:
         X = rng.normal(size=(60, 3))
         y = rng.integers(0, 3, size=60)
         model = DecisionTreeClassifier(max_depth=3)
-        model._before_build(y)
+        context = model._before_build(y)
 
-        result = model._best_split(X, y, rng)
+        result = model._best_split(X, y, rng, context)
 
         _, _, best_gain = exhaustive_best_split(model, X, y)
         assert result is not None
@@ -240,9 +259,9 @@ class TestBestSplit:
         X = np.round(rng.normal(size=(80, 3)) * 2) / 2
         y = rng.integers(0, 4, size=80)
         model = DecisionTreeClassifier(max_depth=3)
-        model._before_build(y)
+        context = model._before_build(y)
 
-        result = model._best_split(X, y, rng)
+        result = model._best_split(X, y, rng, context)
 
         _, _, best_gain = exhaustive_best_split(model, X, y)
         assert result is not None
@@ -254,9 +273,9 @@ class TestBestSplit:
         X = np.array([[0.0], [1.0], [2.0], [3.0]])
         y = np.array([0, 1, 1, 0])
         model = DecisionTreeClassifier(max_depth=3)
-        model._before_build(y)
+        context = model._before_build(y)
 
-        result = model._best_split(X, y, np.random.default_rng(0))
+        result = model._best_split(X, y, np.random.default_rng(0), context)
 
         assert result is not None
         assert result[1] == pytest.approx(0.5)
@@ -265,9 +284,9 @@ class TestBestSplit:
         X = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0]])
         y = np.array([0, 0, 1, 1])
         model = DecisionTreeClassifier(max_depth=3)
-        model._before_build(y)
+        context = model._before_build(y)
 
-        result = model._best_split(X, y, np.random.default_rng(0))
+        result = model._best_split(X, y, np.random.default_rng(0), context)
 
         assert result is not None
         assert result[0] == 0
@@ -276,9 +295,9 @@ class TestBestSplit:
         X = np.array([[1.0, 0.0], [1.0, 1.0], [1.0, 2.0], [1.0, 3.0]])
         y = np.array([0, 0, 1, 1])
         model = DecisionTreeClassifier(max_depth=3)
-        model._before_build(y)
+        context = model._before_build(y)
 
-        result = model._best_split(X, y, np.random.default_rng(0))
+        result = model._best_split(X, y, np.random.default_rng(0), context)
 
         assert result is not None
         assert result[0] == 1
@@ -288,9 +307,9 @@ class TestBestSplit:
         X = np.ones((4, 2))
         y = np.array([0, 1, 0, 1])
         model = DecisionTreeClassifier(max_depth=3)
-        model._before_build(y)
+        context = model._before_build(y)
 
-        result = model._best_split(X, y, np.random.default_rng(0))
+        result = model._best_split(X, y, np.random.default_rng(0), context)
 
         assert result is None
 

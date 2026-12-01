@@ -129,6 +129,7 @@ class DecisionTreeRegressor(_DecisionTreeBase[np.floating[Any]], Regressor):
         y_sorted: RegressionTarget,
         w_left: _FloatArray,
         w_right: _FloatArray,
+        context: None,  # noqa: ARG002
         /,
     ) -> _FloatArray:
         """Compute the weighted variance of every split of one feature.
@@ -150,6 +151,8 @@ class DecisionTreeRegressor(_DecisionTreeBase[np.floating[Any]], Regressor):
         w_right : FloatArray
             Share of the samples that go right in each split, of shape
             (n_samples - 1,).
+        context : None
+            Not used: a regression tree needs nothing from the whole target.
 
         Returns
         -------
