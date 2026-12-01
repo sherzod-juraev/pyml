@@ -21,6 +21,16 @@ class _DummyRegressor(Regressor):
         return np.full(X.shape[0], self._mean)
 
 
+class _FailingRegressor(_DummyRegressor):
+    """Raises inside _fit while ``fail`` is True."""
+
+    fail = False
+
+    def _fit(self, X, y) -> None:
+        if self.fail:
+            raise RuntimeError("boom")
+
+
 class _BadParamsRegressor(_DummyRegressor):
     """Has a default value that violates the constraint of its hyper-parameter."""
 
@@ -78,6 +88,27 @@ class TestFit:
         y = rng.random(5)
         with pytest.raises(ShapeMismatchError):
             regressor.fit(X, y)
+
+    def test_failure_in_fit_keeps_the_previous_n_features(self, rng):
+        model = _FailingRegressor()
+        model.fit(rng.random((10, 3)), rng.random(10))
+        model.fail = True
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(rng.random((10, 5)), rng.random(10))
+
+        assert model.n_features_in_ == 3
+        assert model.is_fitted_ is True
+
+    def test_failure_in_first_fit_leaves_n_features_unset(self, rng):
+        model = _FailingRegressor()
+        model.fail = True
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(rng.random((10, 3)), rng.random(10))
+
+        assert not hasattr(model, "n_features_in_")
+        assert model.is_fitted_ is False
 
 
 class TestValidateParams:
