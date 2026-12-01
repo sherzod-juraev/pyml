@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from ..core.dtypes import FeatureMatrix, RegressionTarget
 
 
-class RandomForestRegressor(_ForestBase[DecisionTreeRegressor], Regressor):
+class RandomForestRegressor(_ForestBase[DecisionTreeRegressor, np.floating[Any]], Regressor):
     r"""Random forest regressor averaging the predictions of decision trees.
 
     .. versionadded:: 0.5.0

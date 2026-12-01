@@ -23,7 +23,9 @@ from ..core.validation.constraints import AnyOf, Bool, Choice, Integer, NonNegat
 if TYPE_CHECKING:
     from typing import Any, ClassVar
 
-    from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
+    import numpy.typing as npt
+
+    from ..core.dtypes import FeatureMatrix
     from ..core.validation.constraints import Constraint
 
 
@@ -32,7 +34,7 @@ _MaxFeatures = _MaxFeatureName | int | None
 """Names accepted by max_features besides an int or None."""
 
 
-class _ForestBase[TreeT: _ForestTree](ABC):
+class _ForestBase[TreeT: _ForestTree, ScalarT: np.number[Any]](ABC):
     """Abstract base class for random forests.
 
     A random forest combines many decision trees that are each grown on a
@@ -49,9 +51,14 @@ class _ForestBase[TreeT: _ForestTree](ABC):
     its feature sampling, and then the bootstrap indices of each tree in turn.
 
     Subclasses implement ``_make_tree`` to say which kind of tree the forest
-    is made of, override ``_before_build`` when the trees need something from
+    is made of, override ``_after_build`` when the forest needs something from
     the whole target, such as the classes of a classifier, and combine the
     predictions of the trees themselves.
+
+    A fit changes the forest only when it has succeeded. The trees are grown
+    into a local list, and ``estimators_`` and whatever ``_after_build`` sets
+    are stored together at the end, so a fit that raises while the trees are
+    grown leaves the previous forest as it was.
 
     Attributes
     ----------
@@ -165,29 +172,32 @@ class _ForestBase[TreeT: _ForestTree](ABC):
             max_features and random_state.
         """
 
-    def _before_build(self, y: ClassificationTarget | RegressionTarget, /) -> None:  # noqa: B027
-        """Prepare the forest for growing its trees.
+    def _after_build(self, y: npt.NDArray[ScalarT], /) -> None:  # noqa: B027
+        """Set what the forest needs from the whole target, after the trees are grown.
 
-        Called once per fit, after the checks that need the data and before
-        the first tree is grown, so what a subclass sets here is not changed
-        by a fit that those checks reject. A subclass overrides it to set what
-        it needs from the whole target before the bootstrap samples are drawn,
-        such as the classes of a classifier. The default does nothing on
-        purpose, so it is not abstract.
+        Called once per fit, after every tree is grown and just before
+        ``estimators_`` is stored, so a fit that raises while the trees are
+        grown does not change what a subclass sets here. A subclass overrides
+        it to set what it needs from the whole target, such as the classes of
+        a classifier. The default does nothing on purpose, so it is not
+        abstract.
 
         Parameters
         ----------
         y : ClassificationTarget or RegressionTarget
-            Target values of shape (n_samples,).
+            Target values of shape (n_samples,), the whole target and not a
+            bootstrap sample.
         """
 
-    def _fit(self, X: FeatureMatrix, y: ClassificationTarget | RegressionTarget, /) -> None:
+    def _fit(self, X: FeatureMatrix, y: npt.NDArray[ScalarT], /) -> None:
         """Grow the trees of the forest.
 
         One generator seeded with random_state first draws a seed for every
         tree. Then, for each tree in turn, the bootstrap indices are drawn when
         bootstrap is True, the tree is created with its seed, fitted on the
-        sample and stored in ``estimators_``.
+        sample and added to a local list. When every tree is grown,
+        ``_after_build`` runs and then the list is stored in ``estimators_``,
+        so a fit that fails while growing the trees keeps the previous forest.
 
         Parameters
         ----------
@@ -208,10 +218,9 @@ class _ForestBase[TreeT: _ForestTree](ABC):
             raise InvalidParameterError(
                 f"max_features={resolved} cannot exceed the number of features ({n_features})."
             )
-        self._before_build(y)
         rng = np.random.default_rng(self.random_state)
         seeds = rng.integers(np.iinfo(np.int32).max, size=self.n_estimators)
-        self.estimators_: list[TreeT] = []
+        estimators: list[TreeT] = []
         for i in range(self.n_estimators):
             X_i, y_i = X, y
             if self.bootstrap:
@@ -219,4 +228,6 @@ class _ForestBase[TreeT: _ForestTree](ABC):
                 X_i, y_i = X[idx], y[idx]
             tree = self._make_tree(int(seeds[i]), resolved)
             tree.fit(X_i, y_i)
-            self.estimators_.append(tree)
+            estimators.append(tree)
+        self._after_build(y)
+        self.estimators_ = estimators

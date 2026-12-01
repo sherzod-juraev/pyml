@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from pyml.core.dtypes import FeatureMatrix, RegressionTarget
 from pyml.core.exceptions import InvalidParameterError
 from pyml.ensemble import RandomForestRegressor
 from pyml.tree import DecisionTreeRegressor
@@ -64,6 +65,28 @@ class TestFit:
             RandomForestRegressor(max_depth=3, n_estimators=2, max_features=X.shape[1] + 1).fit(
                 X, y
             )
+
+    def test_failure_while_growing_keeps_the_fitted_forest(self, rng, monkeypatch):
+        X, y = _noisy_data(rng)
+        model = RandomForestRegressor(max_depth=3, n_estimators=4, random_state=0).fit(X, y)
+        trees = model.estimators_
+        original = DecisionTreeRegressor.fit
+        calls: list[int] = []
+
+        def failing(
+            self: DecisionTreeRegressor, X: FeatureMatrix, y: RegressionTarget, /
+        ) -> DecisionTreeRegressor:
+            calls.append(1)
+            if len(calls) == 3:
+                raise RuntimeError("boom")
+            return original(self, X, y)
+
+        monkeypatch.setattr(DecisionTreeRegressor, "fit", failing)
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(X, y)
+
+        assert model.estimators_ is trees
 
 
 class TestReproducibility:
