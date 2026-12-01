@@ -34,7 +34,9 @@ class Pipeline(BaseEstimator):
     ``predict_proba`` and ``score`` pass the data through the already fitted
     transformers with ``transform`` and hand the result to the last step. The
     transformers are fitted in place, so the objects in ``steps`` are the fitted
-    ones.
+    ones. If a step raises while fitting, the steps before it have already been
+    fitted again, so they are not restored. The pipeline itself keeps its
+    ``is_fitted_`` as it was.
 
     The last step is a supervised model (regressor or classifier) or a
     clusterer. Which of the methods work depends on it: ``predict`` needs a
