@@ -53,6 +53,36 @@ class TestFit:
         ):
             model.fit(X, y)
 
+    def test_diverging_refit_keeps_the_fitted_model(self, linear_data):
+        X, y = linear_data()
+        model = LinearRegression(learning_rate=0.01, max_iter=2000).fit(X, y)
+        coef, intercept, n_iter = model.coef_.copy(), model.intercept_, model.n_iter_
+        before = model.predict(X)
+        model.set_params(learning_rate=10.0, max_iter=5000)
+
+        with (
+            np.errstate(all="ignore"),
+            pytest.raises(ValueError, match="NaN, infinity.*learning_rate"),
+        ):
+            model.fit(X, y)
+
+        assert np.array_equal(model.coef_, coef)
+        assert model.intercept_ == intercept
+        assert model.n_iter_ == n_iter
+        assert np.array_equal(model.predict(X), before)
+
+    def test_first_fit_that_diverges_leaves_the_model_unfitted(self, linear_data):
+        X, y = linear_data()
+        model = LinearRegression(learning_rate=10.0, max_iter=5000)
+
+        with np.errstate(all="ignore"), pytest.raises(ValueError, match="NaN, infinity"):
+            model.fit(X, y)
+
+        assert model.is_fitted_ is False
+        assert not hasattr(model, "coef_")
+        assert not hasattr(model, "intercept_")
+        assert not hasattr(model, "n_iter_")
+
 
 class TestScore:
     def test_perfect_fit_gives_high_r2(self, linear_data):

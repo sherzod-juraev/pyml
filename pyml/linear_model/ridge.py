@@ -149,22 +149,32 @@ class Ridge(_LinearModelBase):
         )
         self.alpha: float = alpha
 
-    def _penalty_loss(self) -> float:
+    def _penalty_loss(self, coef: _FloatArray, /) -> float:
         """Compute the L2 penalty term, alpha times the sum of squared coefficients.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
         float
-            The value of alpha * sum(``coef_`` ** 2).
+            The value of alpha * sum(``coef`` ** 2).
         """
-        return float(self.alpha * (self.coef_**2).sum())
+        return float(self.alpha * (coef**2).sum())
 
-    def _penalty_gradient(self) -> _FloatArray:
-        """Compute the gradient of the L2 penalty with respect to ``coef_``.
+    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
+        """Compute the gradient of the L2 penalty with respect to ``coef``.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
         FloatArray
-            The value of 2 * alpha * ``coef_``, of shape (n_features,).
+            The value of 2 * alpha * ``coef``, of shape (n_features,).
         """
-        return 2 * (self.alpha * self.coef_)
+        return 2 * (self.alpha * coef)
