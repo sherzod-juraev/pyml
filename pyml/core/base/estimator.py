@@ -2,7 +2,7 @@
 
 Supplies scikit-learn-style get_params/set_params via constructor
 signature introspection, along with the is_fitted_ flag and the
-n_features_in_ count that the fit methods record. The decorator
+n_features_in_ count that the fit methods record after a successful fit. The decorator
 ``validate_data`` reads both to guard predict/transform calls. Also merges
 the parameter constraints that subclasses declare in ``_param_constraints``.
 Not part of the public API — subclasses (Regressor, Classifier, Transformer,
@@ -38,9 +38,11 @@ class BaseEstimator:
     Attributes
     ----------
     is_fitted_ : bool
-        Whether the estimator's fit method has been called.
+        Whether the estimator's fit method has completed. A fit that raises
+        does not change it.
     n_features_in_ : int
-        The number of features seen during fit. It exists only after fit.
+        The number of features seen during fit. It exists only after fit, and
+        is stored after the model-specific ``_fit`` has succeeded.
     """
 
     _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {}
@@ -110,6 +112,9 @@ class BaseEstimator:
 
     def _set_n_features(self, X: FeatureMatrix, /) -> None:
         """Record the number of features seen during fit.
+
+        Called by the ``fit`` methods after ``_fit`` has returned, so a failed
+        fit does not change it.
 
         Parameters
         ----------

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -12,14 +12,12 @@ from ..tree import DecisionTreeClassifier
 from ._base import _ForestBase
 
 if TYPE_CHECKING:
-    from typing import Any
-
     import numpy.typing as npt
 
-    from ..core.dtypes import ClassificationTarget, FeatureMatrix, RegressionTarget
+    from ..core.dtypes import ClassificationTarget, FeatureMatrix
 
 
-class RandomForestClassifier(_ForestBase[DecisionTreeClassifier], Classifier):
+class RandomForestClassifier(_ForestBase[DecisionTreeClassifier, np.integer[Any]], Classifier):
     r"""Random forest classifier averaging the class probabilities of decision trees.
 
     .. versionadded:: 0.5.0
@@ -145,17 +143,18 @@ class RandomForestClassifier(_ForestBase[DecisionTreeClassifier], Classifier):
             random_state=random_state,
         )
 
-    def _before_build(self, y: ClassificationTarget | RegressionTarget, /) -> None:
+    def _after_build(self, y: ClassificationTarget, /) -> None:
         """Set the classes of the forest from the whole target.
 
-        The classes are taken from all of y, before the bootstrap samples are
-        drawn, because a bootstrap sample can miss a class and its tree would
-        then know fewer classes than the forest. The columns of
-        ``predict_proba`` follow this order.
+        The classes are taken from all of y and not from a bootstrap sample,
+        because a bootstrap sample can miss a class and its tree would then know
+        fewer classes than the forest. The columns of ``predict_proba`` follow
+        this order. It runs after the trees are grown, together with the store
+        of ``estimators_``, so a fit that fails keeps the previous classes.
 
         Parameters
         ----------
-        y : ClassificationTarget or RegressionTarget
+        y : ClassificationTarget
             Class labels of shape (n_samples,).
         """
         self.classes_: ClassificationTarget = np.unique(y)

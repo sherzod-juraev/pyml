@@ -292,35 +292,70 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         ------
         InvalidParameterError
             If max_features exceeds the number of features in X.
+
+        Notes
+        -----
+        A fit changes the model only when it has succeeded. What the nodes
+        need from the whole target is computed by ``_before_build`` and passed
+        down the build as ``context``, and the model stores it in
+        ``_after_build`` together with the tree, so a fit that raises while the
+        tree is grown leaves the previous model as it was.
         """
         if self.max_features is not None and self.max_features > X.shape[1]:
             raise InvalidParameterError(
                 f"max_features={self.max_features} cannot exceed the number of "
                 f"features ({X.shape[1]})."
             )
-        self._before_build(y)
+        context = self._before_build(y)
         rng = np.random.default_rng(self.random_state)
-        new_tree = self._build_tree(X, y, 0, rng)
+        new_tree = self._build_tree(X, y, 0, rng, context)
         new_flat = self._flatten_tree(new_tree)
 
-        # Both are set together, only after both are built: if the build or the flatten
-        # raises, a previously fitted model is left intact and tree_ always matches _flat.
+        # Everything is set together, only after the tree is built and flattened: if the
+        # build or the flatten raises, a previously fitted model is left intact and
+        # tree_ always matches _flat and what _after_build sets.
+        self._after_build(context)
         self.tree_ = new_tree
         self._flat = new_flat
 
-    def _before_build(self, y: npt.NDArray[ScalarT], /) -> None:  # noqa: B027
-        """Prepare the model for growing the tree.
+    def _before_build(self, y: npt.NDArray[ScalarT], /) -> Any:
+        """Return what the nodes need from the whole target.
 
-        Called once per fit, after the checks that need the data and before
-        the first node is built, so what a subclass sets here is not changed
-        by a fit that those checks reject. A subclass overrides it to set
-        what its leaves need, such as the classes of a classifier. The
-        default does nothing on purpose, so it is not abstract.
+        Called once per fit, before the first node is built. It stores
+        nothing on the model: the value goes down the build as ``context``,
+        so a fit that fails while the tree is grown does not change the
+        model. A subclass overrides it to return what its nodes need, such as
+        the classes of a classifier. The default returns None on purpose, so
+        it is not abstract.
 
         Parameters
         ----------
         y : ndarray
             Target values of shape (n_samples,).
+
+        Returns
+        -------
+        Any
+            The context of the build, passed to ``_build_tree``,
+            ``_make_leaf``, ``_best_split``, ``_weighted_child_impurity`` and
+            ``_after_build``. None when the nodes need nothing.
+        """
+        return None
+
+    def _after_build(self, context: Any, /) -> None:  # noqa: B027
+        """Store on the model what the build needed from the whole target.
+
+        Called once per fit, after the tree is built and flattened and just
+        before ``tree_`` is stored, so what a subclass sets here is replaced
+        together with the tree and never alone. A subclass overrides it to
+        set an attribute that comes from the context, such as ``classes_`` of
+        a classifier. The default does nothing on purpose, so it is not
+        abstract.
+
+        Parameters
+        ----------
+        context : Any
+            The value that ``_before_build`` returned.
         """
 
     def _apply(self, X: FeatureMatrix, /) -> npt.NDArray[np.intp]:
@@ -406,6 +441,7 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         y: npt.NDArray[ScalarT],
         depth: int,
         rng: np.random.Generator,
+        context: Any,
         /,
     ) -> _Node:
         """Recursively build a subtree for the given samples.
@@ -427,6 +463,9 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         rng : numpy.random.Generator
             Generator shared by the whole tree, used to draw the candidate
             features at each node.
+        context : Any
+            What ``_before_build`` returned, the same for every node of the
+            tree.
 
         Returns
         -------
@@ -436,19 +475,19 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         n = X.shape[0]
         # Stopping rules: max depth reached, too few samples, or all targets equal (pure node).
         if depth >= self.max_depth or n < self.min_samples or (np.all(y == y[0])):
-            return self._make_leaf(y)
-        split_result = self._best_split(X, y, rng)
+            return self._make_leaf(y, context)
+        split_result = self._best_split(X, y, rng, context)
         if split_result is None:
-            return self._make_leaf(y)
+            return self._make_leaf(y, context)
         feature_idx, threshold, quality_gain = split_result
         if quality_gain < self.min_impurity_decrease:
-            return self._make_leaf(y)
+            return self._make_leaf(y, context)
         # predict uses this same `<=` rule, so the split by mask here and the later
         # traversal send every sample the same way.
         left_mask = X[:, feature_idx] <= threshold
         right_mask = ~left_mask
-        left_child = self._build_tree(X[left_mask], y[left_mask], depth + 1, rng)
-        right_child = self._build_tree(X[right_mask], y[right_mask], depth + 1, rng)
+        left_child = self._build_tree(X[left_mask], y[left_mask], depth + 1, rng, context)
+        right_child = self._build_tree(X[right_mask], y[right_mask], depth + 1, rng, context)
 
         return _Node(
             is_leaf=False,
@@ -459,7 +498,7 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
             value=None,
         )
 
-    def _make_leaf(self, y: npt.NDArray[ScalarT], /) -> _Node:
+    def _make_leaf(self, y: npt.NDArray[ScalarT], context: Any, /) -> _Node:  # noqa: ARG002
         """Create the leaf for the samples that reach a node that stops growing.
 
         The leaf stores the value from ``_leaf_node``. A subclass extends it
@@ -470,6 +509,8 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         ----------
         y : ndarray
             Targets at this leaf, of shape (n_samples,).
+        context : Any
+            What ``_before_build`` returned. The default leaf does not use it.
 
         Returns
         -------
@@ -483,6 +524,7 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         X: FeatureMatrix,
         y: npt.NDArray[ScalarT],
         rng: np.random.Generator,
+        context: Any,
         /,
     ) -> tuple[int, float, float] | None:
         """Search the candidate features and thresholds for the highest-gain split.
@@ -506,6 +548,9 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         rng : numpy.random.Generator
             Generator used to draw the candidate features. Not used when
             every feature is a candidate.
+        context : Any
+            What ``_before_build`` returned, passed on to
+            ``_weighted_child_impurity``.
 
         Returns
         -------
@@ -544,7 +589,7 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
             distinct = X_sorted[1:] != X_sorted[:-1]
             if not np.any(distinct):
                 continue
-            child_impurity = self._weighted_child_impurity(y_sorted, w_left, w_right)
+            child_impurity = self._weighted_child_impurity(y_sorted, w_left, w_right, context)
 
             gains = current_impurity - child_impurity
             # -inf so that an invalid split can never win the argmax.
@@ -608,6 +653,7 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         y_sorted: npt.NDArray[ScalarT],
         w_left: _FloatArray,
         w_right: _FloatArray,
+        context: Any,
         /,
     ) -> _FloatArray:
         """Compute the weighted child impurity of every split of one feature.
@@ -628,6 +674,8 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         w_right : FloatArray
             Share of the samples that go right in each split,
             ``(n_samples - i) / n_samples``, of shape (n_samples - 1,).
+        context : Any
+            What ``_before_build`` returned.
 
         Returns
         -------

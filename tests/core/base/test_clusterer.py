@@ -33,6 +33,16 @@ class _DummyPredictableClusterer(PredictableClusterer):
         return np.zeros(X.shape[0], dtype=np.int64)
 
 
+class _FailingClusterer(_DummyClusterer):
+    """Raises inside _fit while ``fail`` is True."""
+
+    fail = False
+
+    def _fit(self, X) -> None:
+        if self.fail:
+            raise RuntimeError("boom")
+
+
 class _BadParamsClusterer(_DummyClusterer):
     """Has a default value that violates the constraint of its hyper-parameter."""
 
@@ -88,6 +98,27 @@ class TestFit:
         X = rng.random(10)  # 1D, invalid
         with pytest.raises(ValueError, match="2D"):
             clusterer.fit(X)
+
+    def test_failure_in_fit_keeps_the_previous_n_features(self, rng):
+        model = _FailingClusterer()
+        model.fit(rng.random((10, 3)))
+        model.fail = True
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(rng.random((10, 5)))
+
+        assert model.n_features_in_ == 3
+        assert model.is_fitted_ is True
+
+    def test_failure_in_first_fit_leaves_n_features_unset(self, rng):
+        model = _FailingClusterer()
+        model.fail = True
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(rng.random((10, 3)))
+
+        assert not hasattr(model, "n_features_in_")
+        assert model.is_fitted_ is False
 
 
 class TestValidateParams:

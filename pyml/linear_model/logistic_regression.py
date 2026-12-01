@@ -122,8 +122,13 @@ class LogisticRegression(_LogisticRegressionBase):
             learning_rate=learning_rate, max_iter=max_iter, tol=tol, fit_intercept=fit_intercept
         )
 
-    def _penalty_loss(self) -> float:
+    def _penalty_loss(self, coef: _FloatArray, /) -> float:
         """Return zero — plain logistic regression applies no penalty.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,). Not used.
 
         Returns
         -------
@@ -132,12 +137,17 @@ class LogisticRegression(_LogisticRegressionBase):
         """
         return 0.0
 
-    def _penalty_gradient(self) -> _FloatArray:
-        """Return a zero vector — plain logistic regression applies no penalty.
+    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
+        """Return zero — plain logistic regression applies no penalty.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,). Not used.
 
         Returns
         -------
-        FloatArray
-            Array of zeros with the same shape as ``coef_``.
+        float
+            Always 0.0, which broadcasts over the coefficients.
         """
-        return np.zeros_like(self.coef_)
+        return 0.0

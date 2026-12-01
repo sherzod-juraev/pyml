@@ -18,6 +18,8 @@ import numpy as np
 from ..core.base import Classifier
 from ..core.validation.constraints import Integer, NonNegative, Positive
 from ..core.validation.decorators import validate_data
+from ..metrics.classification import _log_loss
+from ._functions import positive_probability
 
 if TYPE_CHECKING:
     from typing import Any, ClassVar
@@ -75,6 +77,13 @@ class _LogisticRegressionBase(Classifier):
     Subclasses differ only in how the regularization penalty and its
     gradient are computed, which lets them add penalty terms without
     duplicating the optimization loop.
+
+    The fit loop works on local coefficients and an intercept, and the hooks
+    that compute the loss and the gradient receive the coefficients as an
+    argument, so no attribute that ends in an underscore is read while the
+    model is being fitted. ``classes_``, ``coef_``, ``intercept_`` and
+    ``n_iter_`` are stored together when the loop is done, so a fit that
+    raises leaves the previous model as it was.
 
     Parameters
     ----------
@@ -147,6 +156,11 @@ class _LogisticRegressionBase(Classifier):
     def _fit(self, X: FeatureMatrix, y: ClassificationTarget, /) -> None:
         """Run gradient descent until convergence or max_iter is reached.
 
+        The classes, the coefficients, the intercept and the iteration count
+        are local to the method. They are stored in ``classes_``, ``coef_``,
+        ``intercept_`` and ``n_iter_`` only when the loop is done, so a fit
+        that fails keeps the previous model.
+
         Parameters
         ----------
         X : FeatureMatrix
@@ -166,53 +180,65 @@ class _LogisticRegressionBase(Classifier):
                 f"{type(self).__name__} is a binary classifier and needs exactly 2 distinct "
                 f"classes in y, but found {classes.shape[0]}."
             )
-        self.classes_ = classes
-        y_enc = (y == self.classes_[1]).astype(float)
-        self.coef_ = np.zeros(X.shape[1])
-        self.intercept_ = 0.0
+        y_enc = (y == classes[1]).astype(float)
+        coef = np.zeros(X.shape[1])
+        intercept = 0.0
         J_old: float = np.inf
         for i in range(self.max_iter):
-            y_pred = self._predict_proba(X)
+            y_pred = positive_probability(X, coef, intercept)
             residuals = y_pred - y_enc
-            J_new = self._compute_loss(y_enc, y_pred)
-            grad_coef, grad_intercept = self._compute_gradient(X, residuals)
-            self.coef_ -= self.learning_rate * grad_coef
+            J_new = self._compute_loss(y_enc, y_pred, coef)
+            grad_coef, grad_intercept = self._compute_gradient(X, residuals, coef)
+            coef -= self.learning_rate * grad_coef
             if self.fit_intercept:
-                self.intercept_ -= self.learning_rate * grad_intercept
+                intercept -= self.learning_rate * grad_intercept
             if np.abs(J_new - J_old) <= self.tol:
-                self.n_iter_ = i + 1
+                n_iter = i + 1
                 break
             J_old = J_new
         else:
-            self.n_iter_ = self.max_iter
+            n_iter = self.max_iter
+        self.n_iter_ = n_iter
+        self.classes_ = classes
+        self.coef_ = coef
+        self.intercept_ = intercept
 
-    def _compute_loss(self, y_true: _FloatArray, y_pred: _FloatArray, /) -> float:
+    def _compute_loss(
+        self, y_true: _FloatArray, y_pred: _FloatArray, coef: _FloatArray, /
+    ) -> float:
         """Compute binary cross-entropy loss for the given probabilities.
 
-        Subclasses implement ``_penalty_loss`` to add a regularization term.
+        The loss is the log loss (the mean negative log-likelihood, computed by
+        ``_log_loss``) plus the penalty of the coefficients, which subclasses
+        define in ``_penalty_loss``.
 
         Parameters
         ----------
         y_true : ClassificationTarget
-            Ground truth binary labels.
+            Ground truth binary labels encoded as 0.0 and 1.0.
         y_pred : FloatArray
-            Predicted probabilities of the positive class.
+            Predicted probabilities of the positive class, in the open
+            interval (0, 1).
+        coef : FloatArray
+            Current coefficients of shape (n_features,), the argument of the
+            penalty term.
 
         Returns
         -------
         float
             The loss value.
         """
-        log_likelihood = y_true * np.log(y_pred) + (1 - y_true) * np.log(1 - y_pred)
-        return -float((1 / y_true.shape[0]) * log_likelihood.sum()) + self._penalty_loss()
+        return _log_loss(y_true, y_pred) + self._penalty_loss(coef)
 
     def _compute_gradient(
-        self, X: FeatureMatrix, residuals: _FloatArray, /
+        self, X: FeatureMatrix, residuals: _FloatArray, coef: _FloatArray, /
     ) -> tuple[_FloatArray, float]:
-        """Compute the loss gradient with respect to coef_ and intercept_.
+        """Compute the loss gradient with respect to the coefficients and the intercept.
 
-        Subclasses implement ``_penalty_gradient`` to add a regularization
-        term's derivative.
+        The gradient is the cross-entropy gradient plus the derivative of the
+        penalty, which subclasses define in ``_penalty_gradient``. The
+        intercept has no penalty, and its gradient is 0.0 when fit_intercept
+        is False.
 
         Parameters
         ----------
@@ -221,26 +247,34 @@ class _LogisticRegressionBase(Classifier):
         residuals : FloatArray
             Difference between predicted probabilities and true labels
             (y_pred - y_true).
+        coef : FloatArray
+            Current coefficients of shape (n_features,), the argument of the
+            penalty derivative.
 
         Returns
         -------
         tuple[FloatArray, float]
-            Gradient with respect to coef_, and gradient with respect to
-            intercept_.
+            Gradient with respect to the coefficients, of shape
+            (n_features,), and gradient with respect to the intercept.
         """
-        grad_coef = (1 / X.shape[0]) * (X.T @ residuals) + self._penalty_gradient()
+        grad_coef = (1 / X.shape[0]) * (X.T @ residuals) + self._penalty_gradient(coef)
         grad_intercept = 0.0
         if self.fit_intercept:
             grad_intercept = (1 / X.shape[0]) * residuals.sum()
         return grad_coef, float(grad_intercept)
 
     @abstractmethod
-    def _penalty_loss(self) -> float:
+    def _penalty_loss(self, coef: _FloatArray, /) -> float:
         """Compute this model's regularization term for the loss.
 
         Subclasses implement this to add their specific penalty (e.g. an L2
         term for RidgeClassifier, an L1 term for LassoClassifier) computed
-        from the current ``coef_``. Unregularized models return 0.0.
+        from the given ``coef``. Unregularized models return 0.0.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
@@ -249,19 +283,24 @@ class _LogisticRegressionBase(Classifier):
         """
 
     @abstractmethod
-    def _penalty_gradient(self) -> _FloatArray:
+    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
         """Compute the gradient of this model's regularization term.
 
         Subclasses implement this to add the derivative of their penalty
-        with respect to ``coef_``. The result is added to the base gradient
-        before the parameter update. Unregularized models return an array
-        of zeros.
+        with respect to ``coef``. The result is added to the base gradient
+        before the parameter update. Unregularized models return 0.0, which
+        broadcasts over the coefficients.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
-        FloatArray
-            Gradient of the penalty term with respect to coef_, of shape
-            (n_features,).
+        FloatArray or float
+            Gradient of the penalty term with respect to ``coef``, of shape
+            (n_features,), or the scalar 0.0 for an unregularized model.
         """
 
     def _predict(self, X: FeatureMatrix, /) -> ClassificationTarget:
@@ -317,9 +356,10 @@ class _LogisticRegressionBase(Classifier):
     def _predict_proba(self, X: FeatureMatrix, /) -> _FloatArray:
         r"""Compute the predicted probability of the positive class.
 
-        Does no input validation: it is called by ``predict_proba`` after the
-        checks, and directly by ``_fit`` and ``_predict`` on data that is
-        already validated.
+        Uses the fitted ``coef_`` and ``intercept_``, through
+        ``positive_probability``. Does no input validation: it is called by
+        ``predict_proba`` and ``_predict`` after the checks. ``_fit`` calls
+        ``positive_probability`` itself with its local coefficients.
 
         .. math::
             \hat{p} = \sigma(Xw + b) = \frac{1}{1 + e^{-(Xw + b)}}
@@ -339,8 +379,4 @@ class _LogisticRegressionBase(Classifier):
             Predicted probabilities of the positive class, of shape
             (n_samples,), in the open interval (0, 1).
         """
-        z = X @ self.coef_ + self.intercept_
-        z.clip(-3e2, 3e2, out=z)
-        y_pred = 1 / (1 + np.exp(-z))
-        y_pred.clip(1e-15, 1 - 1e-15, out=y_pred)
-        return y_pred
+        return positive_probability(X, self.coef_, self.intercept_)

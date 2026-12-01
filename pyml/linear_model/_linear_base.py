@@ -16,6 +16,7 @@ import numpy as np
 from ..core.base import Regressor
 from ..core.validation.constraints import Integer, NonNegative, Positive
 from ..metrics.regression import _mean_squared_error
+from ._functions import linear_output
 
 if TYPE_CHECKING:
     from typing import Any, ClassVar
@@ -45,6 +46,13 @@ class _LinearModelBase(Regressor):
     Subclasses differ only in how the loss J and its gradient are
     computed, which lets them add regularization terms without
     duplicating the optimization loop.
+
+    The fit loop works on local coefficients and an intercept, and the hooks
+    that compute the loss and the gradient receive the coefficients as an
+    argument, so no attribute that ends in an underscore is read while the
+    model is being fitted. ``coef_``, ``intercept_`` and ``n_iter_`` are stored
+    together when the loop is done, so a fit that raises leaves the previous
+    model as it was.
 
     Parameters
     ----------
@@ -115,6 +123,10 @@ class _LinearModelBase(Regressor):
     def _fit(self, X: FeatureMatrix, y: RegressionTarget, /) -> None:
         """Run gradient descent until convergence or max_iter is reached.
 
+        The coefficients and the intercept are local to the loop. They are
+        stored in ``coef_`` and ``intercept_`` only when the loop is done, so
+        a fit that fails keeps the previous model.
+
         Parameters
         ----------
         X : FeatureMatrix
@@ -128,35 +140,44 @@ class _LinearModelBase(Regressor):
             If the loss becomes NaN or infinite, which means that the fit diverges, for
             example because ``learning_rate`` is too large.
         """
-        self.coef_ = np.zeros(X.shape[1])
-        self.intercept_ = 0.0
+        coef = np.zeros(X.shape[1])
+        intercept = 0.0
         J_old: float = np.inf
         for i in range(self.max_iter):
-            y_pred = self._predict(X)
+            y_pred = linear_output(X, coef, intercept)
             residuals = y_pred - y
-            J_new = self._compute_loss(y, y_pred)
+            J_new = self._compute_loss(y, y_pred, coef)
             if ~np.isfinite(J_new):
                 raise ValueError(
                     "The loss became NaN, infinity or a value too large for"
                     f" dtype('{y_pred.dtype.name}'), so the fit diverges. Try a smaller"
                     " learning_rate or scale the features."
                 )
-            grad_coef, grad_intercept = self._compute_gradient(X, residuals)
-            self.coef_ -= self.learning_rate * grad_coef
+            grad_coef, grad_intercept = self._compute_gradient(X, residuals, coef)
+            coef -= self.learning_rate * grad_coef
             if self.fit_intercept:
-                self.intercept_ -= self.learning_rate * grad_intercept
+                intercept -= self.learning_rate * grad_intercept
             if np.abs(J_new - J_old) <= self.tol:
-                self.n_iter_ = i + 1
+                n_iter = i + 1
                 break
             J_old = J_new
         else:
-            self.n_iter_ = self.max_iter
+            n_iter = self.max_iter
+        self.n_iter_ = n_iter
+        self.coef_ = coef
+        self.intercept_ = intercept
 
-    def _compute_loss(self, y_true: RegressionTarget, y_pred: RegressionTarget, /) -> float:
+    def _compute_loss(
+        self,
+        y_true: RegressionTarget,
+        y_pred: RegressionTarget,
+        coef: _FloatArray,
+        /,
+    ) -> float:
         """Compute the loss for the given predictions.
 
-        Subclasses implement this with their own loss function, optionally
-        including a regularization term.
+        The loss is the mean squared error plus the penalty of the
+        coefficients, which subclasses define in ``_penalty_loss``.
 
         Parameters
         ----------
@@ -164,21 +185,26 @@ class _LinearModelBase(Regressor):
             Ground truth target values.
         y_pred : RegressionTarget
             Predicted target values.
+        coef : FloatArray
+            Current coefficients of shape (n_features,), the argument of the
+            penalty term.
 
         Returns
         -------
         float
             The loss value.
         """
-        return _mean_squared_error(y_true, y_pred) + self._penalty_loss()
+        return _mean_squared_error(y_true, y_pred) + self._penalty_loss(coef)
 
     def _compute_gradient(
-        self, X: FeatureMatrix, residuals: _FloatArray, /
+        self, X: FeatureMatrix, residuals: _FloatArray, coef: _FloatArray, /
     ) -> tuple[_FloatArray, float]:
-        """Compute the loss gradient with respect to coef_ and intercept_.
+        """Compute the loss gradient with respect to the coefficients and the intercept.
 
-        Subclasses implement this with their own gradient formula,
-        optionally including a regularization term's derivative.
+        The gradient is the mean squared error gradient plus the derivative
+        of the penalty, which subclasses define in ``_penalty_gradient``. The
+        intercept has no penalty, and its gradient is 0.0 when fit_intercept
+        is False.
 
         Parameters
         ----------
@@ -186,27 +212,34 @@ class _LinearModelBase(Regressor):
             Training data of shape (n_samples, n_features).
         residuals : FloatArray
             Difference between predictions and true targets (y_pred - y_true).
+        coef : FloatArray
+            Current coefficients of shape (n_features,), the argument of the
+            penalty derivative.
 
         Returns
         -------
         tuple[FloatArray, float]
-            Gradient with respect to coef_, and gradient with respect to
-            intercept_.
+            Gradient with respect to the coefficients, of shape
+            (n_features,), and gradient with respect to the intercept.
         """
-        grad_coef = (2 / X.shape[0]) * (X.T @ residuals) + self._penalty_gradient()
+        grad_coef = (2 / X.shape[0]) * (X.T @ residuals) + self._penalty_gradient(coef)
         grad_intercept = 0.0
         if self.fit_intercept:
             grad_intercept = (2 / X.shape[0]) * residuals.sum()
         return grad_coef, float(grad_intercept)
 
     @abstractmethod
-    def _penalty_loss(self) -> float:
+    def _penalty_loss(self, coef: _FloatArray, /) -> float:
         """Compute this model's regularization term for the loss.
 
         Subclasses implement this to add their specific penalty (e.g.
         an L2 term for Ridge, an L1 term for Lasso) computed from the
-        current ``coef_``. Unregularized models (e.g. plain OLS)
-        return 0.0.
+        given ``coef``. Unregularized models (e.g. plain OLS) return 0.0.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
@@ -215,23 +248,33 @@ class _LinearModelBase(Regressor):
         """
 
     @abstractmethod
-    def _penalty_gradient(self) -> _FloatArray:
+    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
         """Compute the gradient of this model's regularization term.
 
         Subclasses implement this to add the derivative of their
-        penalty with respect to ``coef_``. The result is added to
+        penalty with respect to ``coef``. The result is added to
         the base MSE gradient before the parameter update.
-        Unregularized models return an array of zeros.
+        Unregularized models return 0.0, which broadcasts over the
+        coefficients.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
-        FloatArray
-            Gradient of the penalty term with respect to coef_, of
-            shape (n_features,).
+        FloatArray or float
+            Gradient of the penalty term with respect to ``coef``, of
+            shape (n_features,), or the scalar 0.0 for an unregularized
+            model.
         """
 
     def _predict(self, X: FeatureMatrix, /) -> RegressionTarget:
         """Compute predictions as a linear combination of features.
+
+        Uses the fitted ``coef_`` and ``intercept_``. Does no input
+        validation: it is called by ``predict`` after the checks.
 
         Parameters
         ----------
@@ -243,4 +286,4 @@ class _LinearModelBase(Regressor):
         RegressionTarget
             Predicted continuous values of shape (n_samples,).
         """
-        return X @ self.coef_ + self.intercept_
+        return linear_output(X, self.coef_, self.intercept_)

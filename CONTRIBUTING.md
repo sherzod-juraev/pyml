@@ -215,6 +215,11 @@ first, so it runs every script each time.
 - A private base or mixin that defines `__init__` calls `super().__init__()` first. It comes
   before `Classifier`/`Regressor` in the MRO, so without the call `BaseEstimator.__init__`
   never runs and `is_fitted_` is missing.
+- A failed `fit` must leave the estimator as it was. `_fit` reads and writes no attribute that
+  ends in an underscore while it runs: it computes with local values and passes them to helper
+  methods as arguments, then stores every fitted attribute together as its last step. The base
+  classes record `n_features_in_` and `is_fitted_` only after `_fit` returns. Pure functions that
+  both `_fit` and `_predict` need live in a module such as `pyml/linear_model/_functions.py`.
 - Errors come from the hierarchy in `pyml/core/exceptions/`, starting at `PymlError`.
 - The constructor only stores the hyper-parameters. They are validated in `fit`, see
   [Validating hyper-parameters](#validating-hyper-parameters).
@@ -414,8 +419,8 @@ Each release has its own page, `docs/source/changelog/X.Y.Z.rst`, listed in the 
 `docs/source/changelog/index.rst` (newest first). The format follows
 [Keep a Changelog](https://keepachangelog.com/).
 
-- **Title:** `X.Y.Z` (`=` underline). While the release is not merged yet, the title is
-  `X.Y.Z (unreleased)`. No dates, because the page shows no years.
+- **Title:** `X.Y.Z` (`=` underline), also while the release is not merged yet. No dates,
+  because the page shows no years.
 - **Sections** (`-` underline), always in this order, and only the ones that have entries:
 
   | Section         | What goes in                              | Commit types             |
@@ -473,9 +478,7 @@ branch. A change that does not bump the version (see
    that was added for this release must carry the new version (see
    [Docstrings](#docstrings)).
 5. Add `docs/source/changelog/X.Y.Z.rst` (copy the previous page) and put it at the top of the
-   toctree in `docs/source/changelog/index.rst`. While the pull request is open, its
-   title is `X.Y.Z (unreleased)`; remove the suffix in the last commit of the pull request,
-   before merging into `main`.
+   toctree in `docs/source/changelog/index.rst`.
 6. Open a pull request from the branch into `main`, check that the CI is green, merge it and
    delete the branch.
 7. Update the local `main`, create the signed tag `vX.Y.Z` on it and a GitHub release titled

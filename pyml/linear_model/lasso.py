@@ -165,23 +165,33 @@ class Lasso(_LinearModelBase):
         )
         self.alpha: float = alpha
 
-    def _penalty_loss(self) -> float:
+    def _penalty_loss(self, coef: _FloatArray, /) -> float:
         """Compute the L1 penalty term, alpha times the sum of absolute coefficients.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
         float
-            The value of alpha * sum(abs(``coef_``)).
+            The value of alpha * sum(abs(``coef``)).
         """
-        return float(self.alpha * np.abs(self.coef_).sum())
+        return float(self.alpha * np.abs(coef).sum())
 
-    def _penalty_gradient(self) -> _FloatArray:
-        """Compute the subgradient of the L1 penalty with respect to ``coef_``.
+    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
+        """Compute the subgradient of the L1 penalty with respect to ``coef``.
+
+        Parameters
+        ----------
+        coef : FloatArray
+            Current coefficients of shape (n_features,).
 
         Returns
         -------
         FloatArray
-            The value of alpha * sign(``coef_``), of shape (n_features,).
+            The value of alpha * sign(``coef``), of shape (n_features,).
             sign(0) is taken as 0.
         """
-        return self.alpha * np.sign(self.coef_)
+        return self.alpha * np.sign(coef)

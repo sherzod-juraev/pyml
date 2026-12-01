@@ -6,7 +6,7 @@ labels against ground truth, used by Classifier subclasses' score
 method and by test suites for verifying model correctness.
 """
 
-from typing import Literal, get_args
+from typing import Any, Literal, get_args
 
 import numpy as np
 import numpy.typing as npt
@@ -16,6 +16,40 @@ from ..core.exceptions import InvalidParameterError, ShapeMismatchError
 
 AverageMethod = Literal["macro", "micro", "weighted"]
 _VALID_AVERAGE = get_args(AverageMethod)
+
+
+def _log_loss(
+    y_true: npt.NDArray[np.floating[Any]], y_pred: npt.NDArray[np.floating[Any]], /
+) -> float:
+    r"""Compute the binary log loss without validating the inputs.
+
+    The log loss is the mean negative log-likelihood of the labels under the predicted
+    probabilities of the positive class, also known as the binary cross-entropy:
+
+    .. math::
+        -\frac{1}{m} \sum_{i=1}^{m} \left[ y_i \log \hat{p}_i
+        + (1 - y_i) \log (1 - \hat{p}_i) \right]
+
+    The training loop of the logistic models calls this on every iteration, after ``fit`` has
+    validated the data once and ``positive_probability`` has clipped the probabilities away
+    from 0 and 1.
+
+    Parameters
+    ----------
+    y_true : ndarray
+        Ground truth labels encoded as 0.0 (negative class) and 1.0 (positive class), of shape
+        (n_samples,).
+    y_pred : ndarray
+        Predicted probabilities of the positive class, of shape (n_samples,). They must lie in
+        the open interval (0, 1): a value of exactly 0 or 1 for the wrong label gives ``inf``.
+
+    Returns
+    -------
+    float
+        The log loss. It is 0.0 only in the limit of perfect probabilities.
+    """
+    log_likelihood = y_true * np.log(y_pred) + (1 - y_true) * np.log(1 - y_pred)
+    return -float(np.mean(log_likelihood))
 
 
 def _validate_classification_inputs(

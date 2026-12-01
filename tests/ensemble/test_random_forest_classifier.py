@@ -140,6 +140,30 @@ class TestFit:
         assert np.array_equal(model.classes_, [0, 1])
         assert model.estimators_ is trees
 
+    def test_failure_while_growing_keeps_the_fitted_forest(self, rng, monkeypatch):
+        X = rng.uniform(0, 10, size=(30, 3))
+        model = RandomForestClassifier(max_depth=3, n_estimators=4, random_state=0)
+        model.fit(X, np.array([0, 1] * 15))
+        trees = model.estimators_
+        original = DecisionTreeClassifier.fit
+        calls: list[int] = []
+
+        def failing(
+            self: DecisionTreeClassifier, X: FeatureMatrix, y: ClassificationTarget, /
+        ) -> DecisionTreeClassifier:
+            calls.append(1)
+            if len(calls) == 3:
+                raise RuntimeError("boom")
+            return original(self, X, y)
+
+        monkeypatch.setattr(DecisionTreeClassifier, "fit", failing)
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(X, np.array([5, 6, 7] * 10))
+
+        assert model.estimators_ is trees
+        assert np.array_equal(model.classes_, [0, 1])
+
 
 class TestReproducibility:
     def test_same_random_state_gives_the_same_forest(self, rng):

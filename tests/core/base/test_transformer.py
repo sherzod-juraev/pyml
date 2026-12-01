@@ -23,6 +23,16 @@ class _DummyScaler(Transformer):
         return X + self._mean
 
 
+class _FailingScaler(_DummyScaler):
+    """Raises inside _fit while ``fail`` is True."""
+
+    fail = False
+
+    def _fit(self, X) -> None:
+        if self.fail:
+            raise RuntimeError("boom")
+
+
 class _BadParamsScaler(_DummyScaler):
     """Has a default value that violates the constraint of its hyper-parameter."""
 
@@ -64,6 +74,27 @@ class TestFit:
         X = rng.random(10)  # 1D, invalid
         with pytest.raises(ValueError, match="2D"):
             transformer.fit(X)
+
+    def test_failure_in_fit_keeps_the_previous_n_features(self, rng):
+        model = _FailingScaler()
+        model.fit(rng.random((10, 3)))
+        model.fail = True
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(rng.random((10, 5)))
+
+        assert model.n_features_in_ == 3
+        assert model.is_fitted_ is True
+
+    def test_failure_in_first_fit_leaves_n_features_unset(self, rng):
+        model = _FailingScaler()
+        model.fail = True
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(rng.random((10, 3)))
+
+        assert not hasattr(model, "n_features_in_")
+        assert model.is_fitted_ is False
 
 
 class TestValidateParams:

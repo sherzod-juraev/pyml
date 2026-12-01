@@ -37,6 +37,12 @@ class Transformer(ABC, BaseEstimator):
         computing statistics needed for transform). Input is already
         validated by the time this is called.
 
+        The method must not read or write an attribute that ends in an
+        underscore while it runs: it works on local values, and stores the
+        fitted attributes together as its last step. ``fit`` records
+        ``n_features_in_`` and ``is_fitted_`` only after this method returns,
+        so a fit that raises leaves the estimator as it was before the call.
+
         Parameters
         ----------
         X : FeatureMatrix
@@ -47,6 +53,10 @@ class Transformer(ABC, BaseEstimator):
     @validate_data(fit=True)
     def fit(self, X: FeatureMatrix, /) -> Self:
         """Validate input, fit the transformer, and mark it as fitted.
+
+        ``n_features_in_`` and ``is_fitted_`` are set only when the fit has
+        succeeded. If it raises, the estimator keeps the state it had before
+        the call.
 
         Parameters
         ----------
@@ -67,8 +77,8 @@ class Transformer(ABC, BaseEstimator):
         InvalidParameterError
             If a hyper-parameter has an invalid value.
         """
-        self._set_n_features(X)
         self._fit(X)
+        self._set_n_features(X)
         self.is_fitted_ = True
         return self
 

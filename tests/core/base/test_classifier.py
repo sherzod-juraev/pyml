@@ -22,6 +22,16 @@ class _DummyClassifier(Classifier):
         return np.full(X.shape[0], self._majority_label, dtype=np.int64)
 
 
+class _FailingClassifier(_DummyClassifier):
+    """Raises inside _fit while ``fail`` is True."""
+
+    fail = False
+
+    def _fit(self, X, y) -> None:
+        if self.fail:
+            raise RuntimeError("boom")
+
+
 class _BadParamsClassifier(_DummyClassifier):
     """Has a default value that violates the constraint of its hyper-parameter."""
 
@@ -79,6 +89,27 @@ class TestFit:
         y = np.zeros(5, dtype=np.int64)
         with pytest.raises(ShapeMismatchError):
             classifier.fit(X, y)
+
+    def test_failure_in_fit_keeps_the_previous_n_features(self, rng):
+        model = _FailingClassifier()
+        model.fit(rng.random((10, 3)), np.arange(10) % 2)
+        model.fail = True
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(rng.random((10, 5)), np.arange(10) % 2)
+
+        assert model.n_features_in_ == 3
+        assert model.is_fitted_ is True
+
+    def test_failure_in_first_fit_leaves_n_features_unset(self, rng):
+        model = _FailingClassifier()
+        model.fail = True
+
+        with pytest.raises(RuntimeError, match="boom"):
+            model.fit(rng.random((10, 3)), np.arange(10) % 2)
+
+        assert not hasattr(model, "n_features_in_")
+        assert model.is_fitted_ is False
 
 
 class TestValidateParams:

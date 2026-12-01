@@ -345,10 +345,10 @@ class SupportsDataValidation(Protocol):
     """An estimator that keeps the state which the data checks read.
 
     Matches every estimator, because ``BaseEstimator`` sets ``is_fitted_`` and the
-    ``fit`` methods set ``n_features_in_``. ``validate_data`` and the functions of
-    ``estimator_validator`` need only these two attributes, so it is the bound of the
-    type of ``self`` there. The protocol is meant for type checking and has no
-    ``isinstance`` check.
+    ``fit`` methods set ``n_features_in_`` once a fit has succeeded.
+    ``validate_data`` and the functions of ``estimator_validator`` need only these
+    two attributes, so it is the bound of the type of ``self`` there. The protocol
+    is meant for type checking and has no ``isinstance`` check.
 
     Attributes
     ----------

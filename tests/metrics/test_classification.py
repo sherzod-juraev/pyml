@@ -5,6 +5,7 @@ import pytest
 
 from pyml.core.exceptions import InvalidParameterError, ShapeMismatchError
 from pyml.metrics import accuracy_score, f1_score, precision_score, recall_score
+from pyml.metrics.classification import _log_loss
 
 _CLASSIFICATION_METRICS = [accuracy_score, precision_score, recall_score, f1_score]
 
@@ -162,3 +163,60 @@ class TestF1Score:
         y_true = np.array([0, 0, 0])
         y_pred = np.array([1, 1, 1])
         assert f1_score(y_true, y_pred, "macro") == pytest.approx(0.0, abs=1e-9)
+
+
+class TestLogLoss:
+    def test_matches_an_explicit_sum(self):
+        y_true = np.array([1.0, 0.0, 1.0, 0.0])
+        y_pred = np.array([0.9, 0.2, 0.6, 0.5])
+
+        result = _log_loss(y_true, y_pred)
+
+        expected = -(np.log(0.9) + np.log(0.8) + np.log(0.6) + np.log(0.5)) / 4
+        assert result == pytest.approx(expected)
+
+    def test_uninformative_probability_gives_log_two(self):
+        y_true = np.array([1.0, 0.0, 1.0, 0.0])
+
+        result = _log_loss(y_true, np.full(4, 0.5))
+
+        assert result == pytest.approx(np.log(2))
+
+    def test_confident_correct_probabilities_give_a_loss_near_zero(self):
+        y_true = np.array([1.0, 0.0])
+        y_pred = np.array([1 - 1e-15, 1e-15])
+
+        result = _log_loss(y_true, y_pred)
+
+        assert 0.0 <= result < 1e-13
+
+    def test_confident_wrong_probabilities_give_a_large_loss(self):
+        y_true = np.array([1.0, 0.0])
+        y_pred = np.array([0.001, 0.999])
+
+        result = _log_loss(y_true, y_pred)
+
+        assert result == pytest.approx(-np.log(0.001))
+
+    def test_swapping_the_labels_and_probabilities_gives_the_same_loss(self):
+        y_true = np.array([1.0, 0.0, 0.0, 1.0])
+        y_pred = np.array([0.7, 0.3, 0.1, 0.8])
+
+        result = _log_loss(y_true, y_pred)
+
+        assert result == pytest.approx(_log_loss(1 - y_true, 1 - y_pred))
+
+    def test_returns_a_python_float(self):
+        result = _log_loss(np.array([1.0, 0.0]), np.array([0.6, 0.4]))
+
+        assert type(result) is float
+
+    def test_does_not_change_its_inputs(self):
+        y_true = np.array([1.0, 0.0, 1.0])
+        y_pred = np.array([0.6, 0.4, 0.9])
+        y_true_before, y_pred_before = y_true.copy(), y_pred.copy()
+
+        _log_loss(y_true, y_pred)
+
+        assert np.array_equal(y_true, y_true_before)
+        assert np.array_equal(y_pred, y_pred_before)
