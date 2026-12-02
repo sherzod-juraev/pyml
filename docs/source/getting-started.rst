@@ -62,7 +62,7 @@ Install the example datasets
 ----------------------------
 
 The examples in this documentation use the classic datasets from the companion package
-`pyml-datasets <https://pyml-datasets.readthedocs.io/en/latest/>`_. It is not needed to use
+`pyml-datasets <pyml_datasets_docs_>`__. It is not needed to use
 pyml itself, only to run the examples as they are written:
 
 .. tab-set::

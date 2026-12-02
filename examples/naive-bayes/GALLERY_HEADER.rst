@@ -8,7 +8,7 @@ are independent of each other. That is the "naive" part. It is rarely true, and 
 work well as fast baselines, because the fit is a single pass over the data and needs few samples.
 
 The two models differ in what they assume about a feature. Each page below fits one of them on a
-real dataset from `pyml-datasets <https://pyml-datasets.readthedocs.io/en/latest/>`_ and shows
+real dataset from `pyml-datasets <pyml_datasets_docs_>`__ and shows
 where the independence assumption helps and where it costs.
 
 Where to start

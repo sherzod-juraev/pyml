@@ -5,7 +5,9 @@ import math
 import os
 import subprocess
 import sys
+import tomllib
 from datetime import UTC, datetime
+from importlib import metadata
 from pathlib import Path
 
 import pyml
@@ -13,14 +15,33 @@ import pyml
 # The custom extensions live in docs/source/_ext/. This makes them importable.
 sys.path.append(str(Path(__file__).parent / "_ext"))
 
+# --- Project Metadata --- #
+# The name, the author and the URL of the repository are written in pyproject.toml only. It is
+# read here at every build, so the docs never show a value from an old install.
+_PYPROJECT = tomllib.loads(
+    (Path(__file__).parents[2] / "pyproject.toml").read_text(encoding="utf-8")
+)["project"]
+_REPOSITORY_URL = _PYPROJECT["urls"]["Repository"]
+
+# The URL of pyml-datasets comes from the metadata of the installed package, which the docs build
+# needs for the examples anyway. A missing name or key fails the build with a KeyError or an
+# error from importlib.metadata, and not with a wrong link.
+_DATASETS_URLS = dict(
+    entry.split(", ", 1) for entry in metadata.metadata("pyml-datasets").get_all("Project-URL", [])
+)
+_DATASETS_REPOSITORY_URL = _DATASETS_URLS["Repository"]
+# pyml-datasets does not declare a Documentation URL in its metadata, so the address of its
+# documentation is written here, once. The root address opens the default version of the site.
+_DATASETS_DOCS_URL = "https://pyml-datasets.readthedocs.io"
+
 # --- Project Configurations --- #
-project = "pyml"
+project = _PYPROJECT["name"]
 # The first year of the project. The copyright shows a range such as "2026-2027" once the
 # current year is later.
 year = 2026
 current_year = datetime.now(UTC).year
 year_str = str(year) if current_year == year else f"{year}-{current_year}"
-author = pyml.__author__
+author = ", ".join(person["name"] for person in _PYPROJECT["authors"])
 copyright = f"{year_str}, {author}"
 release = pyml.__version__
 # The full version and the short version are the same.
@@ -33,11 +54,15 @@ _HOME_DESCRIPTION = (
 )
 
 # Text that Sphinx adds to the start of every .rst file, so the substitutions |home_description|
-# and |nuu_link| and the link target nuu_link can be used on any page.
+# and |nuu_link| and the link targets nuu_link, github_releases, pyml_datasets_repository and
+# pyml_datasets_docs can be used on any page.
 rst_prolog = f"""
 .. |home_description| replace:: {_HOME_DESCRIPTION}
 .. |nuu_link| replace:: National University of Uzbekistan
 .. _nuu_link: https://nuu.uz/en/
+.. _github_releases: {_REPOSITORY_URL}/releases
+.. _pyml_datasets_repository: {_DATASETS_REPOSITORY_URL}
+.. _pyml_datasets_docs: {_DATASETS_DOCS_URL}
 """
 
 # --- Canonical URL --- #
@@ -137,8 +162,8 @@ typehints_defaults = "comma"
 # --- Source Code Links --- #
 # The [source] link of an API page points to the file on GitHub, at the lines of the class or the
 # function, and not to a copy of the code inside the site. Adapted from NumPy's
-# doc/source/conf.py (BSD 3-Clause).
-_REPOSITORY_URL = "https://github.com/sherzod-juraev/pyml"
+# doc/source/conf.py (BSD 3-Clause). The URL of the repository is _REPOSITORY_URL, read from
+# pyproject.toml at the top of this file.
 
 
 def _source_ref() -> str:
@@ -268,7 +293,7 @@ html_extra_path = [
 # --- Theme & Branding --- #
 html_theme = "pydata_sphinx_theme"
 # The title of the site, in the browser tab and in the page titles.
-html_title = "pyml"
+html_title = project
 # The theme that a visitor sees first: light.
 html_context = {
     "default_mode": "light",
@@ -351,7 +376,7 @@ latex_documents = [
     (
         "index",
         "pyml.tex",
-        "pyml Documentation",
+        f"{project} Documentation",
         author,
         "manual",
     ),

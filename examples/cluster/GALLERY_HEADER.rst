@@ -5,7 +5,7 @@ Clustering looks for groups in data that has no labels. Nobody tells the model w
 belongs where, it has to find the structure from the distances between the samples. That makes
 the result harder to judge than a prediction, so each page below compares the groups with what
 is known about the data, and shows how much the answer depends on the settings. Both pages use
-real datasets from `pyml-datasets <https://pyml-datasets.readthedocs.io/en/latest/>`_.
+real datasets from `pyml-datasets <pyml_datasets_docs_>`__.
 
 Where to start
 --------------
