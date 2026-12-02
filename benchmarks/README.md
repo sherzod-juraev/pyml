@@ -65,7 +65,7 @@ Limits to keep in mind:
 These are the two findings that started this folder, as they were at v0.5.1. After an
 optimization the output changes, which is how to see that it worked.
 
-**Loop overhead in the logistic models**
+### Loop overhead in the logistic models
 
 ```bash
 python benchmarks/run.py profile examples/linear-model/elastic-net-classifier.py
@@ -78,7 +78,7 @@ shows the NumPy functions behind them (`sum`, `clip`, ...) with several calls pe
 The time is the overhead of many tiny NumPy calls, which in-place operations or `out=` do not
 remove.
 
-**Validation inside the loss of the regression models**
+### Validation inside the loss of the regression models
 
 ```bash
 python benchmarks/run.py profile examples/linear-model/ridge.py

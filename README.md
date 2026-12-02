@@ -17,8 +17,8 @@ A from-scratch machine learning library built on NumPy and SciPy, with
 a shared estimator architecture, manual gradient derivations, and full
 mathematical documentation. No TensorFlow, no PyTorch — just the math.
 
-- **Documentation**: https://pyml-edu.readthedocs.io
-- **Source code**: https://github.com/sherzod-juraev/pyml
+- **Documentation**: <https://pyml-edu.readthedocs.io>
+- **Source code**: <https://github.com/sherzod-juraev/pyml>
 - **Datasets**: [pyml-datasets](https://pyml-datasets.readthedocs.io/en/latest/), a companion
   package with the classic datasets used in the examples
 
