@@ -4,7 +4,7 @@ Changelog
 All notable changes to pyml are documented here, one page per release, newest first. The
 format follows `Keep a Changelog <https://keepachangelog.com/en/1.1.0/>`_, and the project
 follows `Semantic Versioning <https://semver.org/>`_. Release dates, tags and downloads are on
-the `GitHub Releases <https://github.com/sherzod-juraev/pyml/releases>`_ page.
+the `GitHub Releases <github_releases_>`__ page.
 
 .. note::
 

@@ -82,7 +82,7 @@ How the examples are made
 -------------------------
 
 The examples are plain Python scripts. They run when the documentation is built, on real
-datasets from `pyml-datasets <https://github.com/sherzod-juraev/pyml-datasets>`__, a companion
+datasets from `pyml-datasets <pyml_datasets_repository_>`__, a companion
 package of my own. The numbers, the plots and the description of the dataset on a page come from
 the code and not from me typing them, so an example cannot disagree with the library. The small
 plots in the API reference are the exception: they use generated data, because they only show
@@ -147,7 +147,7 @@ I am a student at the |nuu_link|_, in the Faculty of Applied Mathematics and Int
 Technologies. I have been drawn to the exact sciences since childhood, and I learn them by
 building: pyml sits next to two other projects on GitHub, `pydsa
 <https://github.com/sherzod-juraev/pydsa>`__ (data structures and algorithms) and
-`pyml-datasets <https://github.com/sherzod-juraev/pyml-datasets>`__ (the datasets used in
+`pyml-datasets <pyml_datasets_repository_>`__ (the datasets used in
 pyml's examples). I write the implementation myself, and I care about the details that make
 code trustworthy: tests, types and documentation.
 

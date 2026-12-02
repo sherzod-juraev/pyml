@@ -2,7 +2,7 @@ Examples
 ========
 
 Worked examples with real datasets from
-`pyml-datasets <https://pyml-datasets.readthedocs.io/en/latest/>`_. Every example is a plain
+`pyml-datasets <pyml_datasets_docs_>`__. Every example is a plain
 Python script that runs when the documentation is built, so the code and the results on the page
 are always in agreement.
 

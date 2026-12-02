@@ -4,7 +4,7 @@ Linear model
 A linear model predicts from a weighted sum of the features. It is the simplest family in pyml,
 and the one to try first: it is fast, its weights can be read, and it gives a baseline that
 other models have to beat. Each page below takes one model, fits it on a real dataset from
-`pyml-datasets <https://pyml-datasets.readthedocs.io/en/latest/>`_, and shows what the result
+`pyml-datasets <pyml_datasets_docs_>`__, and shows what the result
 means and where the model goes wrong.
 
 Where to start
