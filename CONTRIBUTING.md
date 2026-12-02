@@ -69,6 +69,7 @@ pyml/
 ├── CODE_OF_CONDUCT.md          # Code of conduct (Contributor Covenant 3.0)
 ├── CONTRIBUTING.md             # This file
 ├── LICENSE                     # MIT License
+├── lychee.toml                 # lychee settings (link check of the Markdown files)
 ├── noxfile.py                  # Nox sessions
 ├── pyproject.toml              # Project metadata, dependency groups and tool config
 ├── README.md                   # Project overview
@@ -104,6 +105,7 @@ runtime dependencies (NumPy and SciPy) stay in `[project].dependencies`.
 | `dev`           |           All the `dev-*` groups above            |
 | `examples`      |    matplotlib and pyml-datasets (the example scripts) |
 | `docs-lint`     |          doc8, rstcheck, sphinx-lint              |
+| `docs-links`    |               lychee-bin (lychee)                |
 | `docs-build`    | `examples`, Sphinx, sphinx-gallery and the other extensions |
 | `docs`          |           `docs-lint` and `docs-build`            |
 | `docs-live`     | `docs-build` and sphinx-autobuild (live preview)  |
@@ -162,16 +164,24 @@ commands. This guarantees reproducibility across machines and Python versions.
 | `tests`      | 3.12, 3.13, 3.14  |                   pytest and the coverage of `pyml`                   |
 | `docs`       |       3.13        |  deletes the old build; sphinx-lint, doc8, rstcheck, `sphinx-build -W`; runs every example |
 | `linkcheck`  |       3.13        |         Sphinx linkcheck, validity of every link in the docs          |
+| `linkcheck-md` |     3.13        |         lychee, validity of every link in the Markdown files          |
 | `tests-min`  |       3.12        |     as `tests`, with the oldest NumPy and SciPy that pyml supports    |
 | `package`    |       3.13        |   builds the wheel, checks its contents, imports an installed copy    |
 
-`nox` without arguments runs every session except `linkcheck`, which needs the network and is
-slow. A session stops at its first failing command, so fix it and run the session again.
+`nox` without arguments runs every session except `linkcheck` and `linkcheck-md`, which need the
+network and are slow. A session stops at its first failing command, so fix it and run the
+session again.
 
 The `lint` session also checks the Markdown files of the repository with
 [rumdl](https://github.com/rvben/rumdl). It is configured in the `[tool.rumdl]` table of
 `pyproject.toml`. `uv run rumdl check .` shows the problems, and `uv run rumdl fmt .` fixes
 those that it can fix on its own.
+
+The `linkcheck-md` session checks the links of the Markdown files with
+[lychee](https://github.com/lycheeverse/lychee). It reads its settings from `lychee.toml` in
+the repository root. Set the `GITHUB_TOKEN` environment variable to avoid the rate limit of
+GitHub. The scheduled workflow `Docs linkcheck` runs it together with `linkcheck` once a month;
+neither session is one of the checks that a pull request needs.
 
 ```bash
 uv run nox -l                   # list all sessions
