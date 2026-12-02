@@ -1,7 +1,9 @@
 """Configuration file for the Sphinx documentation builder."""
 
+import inspect
 import math
 import os
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,7 +51,7 @@ extensions = [
     "sphinx.ext.autodoc",  # the API pages, from the docstrings
     "sphinx.ext.intersphinx",  # links to the Python, NumPy and SciPy documentation
     "sphinx.ext.napoleon",  # the numpy-style sections of the docstrings
-    "sphinx.ext.viewcode",  # [source] links to the highlighted code
+    "sphinx.ext.linkcode",  # [source] links to the code on GitHub
     "sphinx_autodoc_typehints",  # type hints in the descriptions of the parameters
     "sphinx_copybutton",  # a copy button on the code blocks
     "sphinx_design",  # cards, grids, tabs and dropdowns
@@ -131,6 +133,66 @@ typehints_use_signature = True
 typehints_use_signature_return = True
 # The default of a parameter follows its type, after a comma.
 typehints_defaults = "comma"
+
+# --- Source Code Links --- #
+# The [source] link of an API page points to the file on GitHub, at the lines of the class or the
+# function, and not to a copy of the code inside the site. Adapted from NumPy's
+# doc/source/conf.py (BSD 3-Clause).
+_REPOSITORY_URL = "https://github.com/sherzod-juraev/pyml"
+
+
+def _source_ref() -> str:
+    """Return the commit that the [source] links point to.
+
+    Read the Docs gives the commit of the build. A local build asks git. The line numbers in the
+    links stay valid because a commit never changes, unlike `main` or the tag of an old release.
+    The last resort is `main`.
+    """
+    ref = os.environ.get("READTHEDOCS_GIT_COMMIT_HASH")
+    if ref:
+        return ref
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "main"
+
+
+# Computed once, not for every object of the API.
+_SOURCE_REF = _source_ref()
+
+
+def linkcode_resolve(domain: str, info: dict[str, str]) -> str | None:
+    """Return the GitHub URL of the Python object that `info` names, or None for no link."""
+    if domain != "py":
+        return None
+
+    obj = sys.modules.get(info["module"])
+    for part in info["fullname"].split("."):
+        obj = getattr(obj, part, None)
+    if obj is None:
+        return None
+
+    # A decorated function would resolve to the source of the decorator.
+    obj = inspect.unwrap(obj)
+
+    # An object that pyml re-exports from another library has no source in this repository.
+    module = inspect.getmodule(obj)
+    if module is None or not (module.__name__ == "pyml" or module.__name__.startswith("pyml.")):
+        return None
+
+    try:
+        path = inspect.getsourcefile(obj)
+        lines, start = inspect.getsourcelines(obj)
+    except (TypeError, OSError):
+        return None
+    if path is None:
+        return None
+
+    relative = os.path.relpath(path, start=Path(pyml.__file__).parent).replace(os.sep, "/")
+    return (
+        f"{_REPOSITORY_URL}/blob/{_SOURCE_REF}/pyml/{relative}#L{start}-L{start + len(lines) - 1}"
+    )
+
 
 # --- Intersphinx --- #
 # The documentation of other projects that the cross-references can point to.
@@ -228,7 +290,7 @@ html_theme_options = {
         "text": "",
     },
     # The GitHub icon in the navigation bar.
-    "github_url": "https://github.com/sherzod-juraev/pyml",
+    "github_url": _REPOSITORY_URL,
     # The links to the previous and the next page, at the end of a page.
     "show_prev_next": True,
     # The arrow keys switch to the previous and the next page.
