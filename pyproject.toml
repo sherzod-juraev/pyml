@@ -57,8 +57,8 @@ dev-test = [
     "pytest-cov>=7.1.0",
     "pytest-sugar>=1.0",
 ]
-# ruff checks and formats the code (nox session `lint`).
-dev-lint = ["ruff>=0.17.5"]
+# ruff checks and formats the code and rumdl checks the Markdown files (nox session `lint`).
+dev-lint = ["ruff>=0.17.5", "rumdl>=0.3.10"]
 # mypy checks the types in strict mode, scipy-stubs gives it the types of SciPy, and sphinx gives it
 # the types of the docs extensions that the tests import (nox session `types`).
 dev-types = ["mypy>=2.4.1", "scipy-stubs>=1.18.1.1", "sphinx>=9.1.1", ]
@@ -337,3 +337,21 @@ max-line-length = 100
 # D000 (invalid reStructuredText) is switched off. Plain docutils does not know the Sphinx
 # directives, and the markup is checked by rstcheck and by `sphinx-build -W`.
 ignore = ["D000",]
+
+# --- Markdown lint --- #
+# rumdl checks the Markdown files of the repository in the nox session `lint`. This table is its
+# only configuration: rumdl reads a `rumdl.toml` file before `pyproject.toml`, so no such file
+# may be added.
+[tool.rumdl]
+# The same maximum line length as in Ruff and doc8.
+line-length = 100
+# The environments that asv creates hold the Markdown files of the installed packages.
+exclude = [".asv"]
+
+[tool.rumdl.per-file-ignores]
+# The logo at the top is HTML, so the file starts with a tag and not with a heading.
+"README.md" = ["MD033", "MD041"]
+# The text of the Contributor Covenant, where a paragraph is one line.
+"CODE_OF_CONDUCT.md" = ["MD013"]
+# A pull request template has no title heading.
+".github/PULL_REQUEST_TEMPLATE.md" = ["MD041"]

@@ -96,7 +96,7 @@ runtime dependencies (NumPy and SciPy) stay in `[project].dependencies`.
 | Group           |                      Purpose                      |
 |:----------------|:-------------------------------------------------:|
 | `dev-test`      |     pytest, pytest-sugar, pytest-cov              |
-| `dev-lint`      |                       ruff                        |
+| `dev-lint`      |                   ruff and rumdl                  |
 | `dev-types`     |                    mypy, scipy-stubs              |
 | `dev-docstring` |                    interrogate                    |
 | `dev-profile`   |                   pyinstrument                    |
@@ -156,7 +156,7 @@ commands. This guarantees reproducibility across machines and Python versions.
 
 | Session      |      Python       |                             What it runs                              |
 |:-------------|:-----------------:|:---------------------------------------------------------------------:|
-| `lint`       |       3.13        |                  ruff check and ruff format --check                   |
+| `lint`       |       3.13        |  ruff check, ruff format --check and rumdl check (the Markdown files)  |
 | `types`      |       3.13        |                  mypy (strict) on `pyml`, `tests`, `examples` and `benchmarks` |
 | `docstrings` |       3.13        |             interrogate, docstring coverage must be 100%              |
 | `tests`      | 3.12, 3.13, 3.14  |                   pytest and the coverage of `pyml`                   |
@@ -167,6 +167,11 @@ commands. This guarantees reproducibility across machines and Python versions.
 
 `nox` without arguments runs every session except `linkcheck`, which needs the network and is
 slow. A session stops at its first failing command, so fix it and run the session again.
+
+The `lint` session also checks the Markdown files of the repository with
+[rumdl](https://github.com/rvben/rumdl). It is configured in the `[tool.rumdl]` table of
+`pyproject.toml`. `uv run rumdl check .` shows the problems, and `uv run rumdl fmt .` fixes
+those that it can fix on its own.
 
 ```bash
 uv run nox -l                   # list all sessions
@@ -192,7 +197,7 @@ uv run sphinx-autobuild docs/source docs/build/html/ # Linux/macOS
 uv run sphinx-autobuild docs\source docs\build\html\ # Windows
 ```
 
-Then open http://127.0.0.1:8000 in your browser and stop the server with `Ctrl+C`.
+Then open <http://127.0.0.1:8000> in your browser and stop the server with `Ctrl+C`.
 
 How the documentation is organized (layout, custom extensions, the PDF build and
 its pitfalls) is described in [docs/README.md](docs/README.md), and how to add a page, an API
@@ -421,6 +426,7 @@ Each release has its own page, `docs/source/changelog/X.Y.Z.rst`, listed in the 
 
 - **Title:** `X.Y.Z` (`=` underline), also while the release is not merged yet. No dates,
   because the page shows no years.
+
 - **Sections** (`-` underline), always in this order, and only the ones that have entries:
 
   | Section         | What goes in                              | Commit types             |
@@ -437,8 +443,10 @@ Each release has its own page, `docs/source/changelog/X.Y.Z.rst`, listed in the 
 - **Entries:** one bullet per change, written for the user, not as a commit message. Start with
   the affected class or module in double backticks, say what was wrong or new, and say what
   happens now. Keep it to one or two sentences.
+
 - **Breaking changes** are marked with `**Breaking:**` at the start of the bullet, under `Changed`
   or `Removed`.
+
 - Pages of past releases are not edited after the release, except for typos.
 
 ## Adding a model

@@ -139,10 +139,11 @@ def _check_wheel_contents(session: nox.Session, wheel: Path) -> None:
 
 @nox.session(python=DEFAULT_PYTHON)
 def lint(session: nox.Session) -> None:
-    """Check the code style and the formatting with ruff."""
+    """Check the code style and the formatting with ruff and the Markdown files with rumdl."""
     sync(session, "--only-group", "dev-lint")
     session.run("ruff", "check", *_SOURCE_PATHS)
     session.run("ruff", "format", "--check", *_SOURCE_PATHS)
+    session.run("rumdl", "check", "--no-cache", ".")
 
 
 @nox.session(python=DEFAULT_PYTHON)
