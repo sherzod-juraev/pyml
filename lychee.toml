@@ -1,0 +1,23 @@
+# Settings of lychee, which checks the links of the Markdown files (nox session `linkcheck-md`).
+# lychee reads this file from the current folder, so the session runs it from the repository root.
+
+# Only the Markdown files: the nox session `linkcheck` checks the rendered documentation.
+extensions = ["md"]
+
+# A link to a heading must point to a heading that exists.
+include_fragments = "anchor-only"
+
+# A request is repeated before its link is reported as broken.
+timeout = 30
+max_retries = 3
+
+# Status 429 (too many requests) means that the site is busy, not that the link is broken.
+accept = ["100..=103", "200..=299", "429"]
+
+# The address of the local documentation server.
+exclude_loopback = true
+
+# These pages need a login, so they answer 404 to lychee.
+exclude = [
+    '^https://github\.com/sherzod-juraev/pyml/security/advisories/new$',
+]

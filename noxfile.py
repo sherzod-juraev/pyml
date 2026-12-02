@@ -218,6 +218,17 @@ def linkcheck(session: nox.Session) -> None:
     session.run("sphinx-build", "-b", "linkcheck", "-E", _DOCS_SOURCE, _DOCS_LINKCHECK)
 
 
+@nox.session(name="linkcheck-md", python=DEFAULT_PYTHON)
+def linkcheck_md(session: nox.Session) -> None:
+    """Check that every link in the Markdown files is valid (needs the network, so it is slow).
+
+    lychee reads its settings from ``lychee.toml``. Set the ``GITHUB_TOKEN`` environment variable
+    so that the links to GitHub are not rate limited.
+    """
+    sync(session, "--only-group", "docs-links")
+    session.run("lychee", "--no-progress", ".")
+
+
 @nox.session(python=DEFAULT_PYTHON)
 def package(session: nox.Session) -> None:
     """Build the wheel, check its contents and import an installed copy of it."""

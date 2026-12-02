@@ -26,3 +26,9 @@ jobs:
 
       - name: Check every link in the docs
         run: uv run --no-sync nox -s linkcheck
+
+      - name: Check every link in the Markdown files
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run --no-sync nox -s linkcheck-md
