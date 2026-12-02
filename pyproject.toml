@@ -132,6 +132,7 @@ pyml-datasets = { git = "https://github.com/sherzod-juraev/pyml-datasets.git", b
 Homepage = "https://github.com/sherzod-juraev/pyml"
 Documentation = "https://pyml-edu.readthedocs.io"
 Repository = "https://github.com/sherzod-juraev/pyml"
+Issues = "https://github.com/sherzod-juraev/pyml/issues"
 
 # --- Setuptools --- #
 [tool.setuptools.dynamic]
