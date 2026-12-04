@@ -1,0 +1,12 @@
+# The same maximum line length as in Ruff and doc8.
+line-length = 100
+# The environments that asv creates hold the Markdown files of the installed packages.
+exclude = [".asv"]
+
+[per-file-ignores]
+# The logo at the top is HTML, so the file starts with a tag and not with a heading.
+"README.md" = ["MD033", "MD041"]
+# The text of the Contributor Covenant, where a paragraph is one line.
+"CODE_OF_CONDUCT.md" = ["MD013"]
+# A pull request template has no title heading.
+".github/PULL_REQUEST_TEMPLATE.md" = ["MD041"]

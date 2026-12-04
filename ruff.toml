@@ -1,0 +1,62 @@
+# The oldest Python that pyml supports. Rules such as UP suggest syntax that is valid from it.
+target-version = "py312"
+# The maximum line length, for the formatter and for the rule E501.
+line-length = 100
+# Only these files are checked and formatted.
+include = [
+    "pyml/**/*.py",
+    "tests/**/*.py",
+    "examples/**/*.py",
+    "benchmarks/**/*.py",
+    "noxfile.py",
+]
+# Folders of compiled files are skipped.
+exclude = [
+    "pyml/__pycache__", "pyml/**/__pycache__",
+    "tests/__pycache__", "tests/**/__pycache__",
+    "benchmarks/__pycache__",
+]
+
+[format]
+# Format the code in the examples of the docstrings too, with lines of at most 88 characters.
+docstring-code-format = true
+docstring-code-line-length = 88
+
+[lint]
+select = [
+    "B",       # flake8-bugbear: likely bugs, for example a mutable default argument
+    "C4",      # flake8-comprehensions: simpler comprehensions and calls
+    "D",       # pydocstyle: docstrings are present and well formed (numpy convention, see below)
+    "E",       # pycodestyle errors, for example a line longer than line-length
+    "F",       # Pyflakes: unused imports and variables, undefined names
+    "I",       # isort: sorted imports
+    "N",       # pep8-naming: snake_case functions, CapWords classes
+    "UP",      # pyupgrade: modern syntax for the oldest supported Python (py312)
+    "RUF012",  # a mutable class attribute needs a ClassVar annotation
+    "RUF022",  # __all__ must be sorted
+    "SIM",     # flake8-simplify: shorter equivalent code
+    "W",       # pycodestyle warnings, for example trailing whitespace
+]
+# Switched off: N803 (an argument name must be lowercase) and N806 (a variable in a function
+# must be lowercase), so that the feature matrix can be called `X`.
+ignore = [
+    "N803",
+    "N806",
+]
+
+[lint.pydocstyle]
+# The docstring rules (D) follow the numpy convention: sections such as Parameters and Returns.
+convention = "numpy"
+
+[lint.per-file-ignores]
+# Tests: no docstring rules (the tests carry no docstrings, see "Tests" in CONTRIBUTING.md), no
+# N802 (function names) and no SIM (simplification) rules.
+"tests/**/*.py" = [
+    "D",
+    "N802",
+    "SIM",
+]
+# The title of a gallery example is a reStructuredText heading, not a numpy-style summary line.
+"examples/**/*.py" = [
+    "D",
+]

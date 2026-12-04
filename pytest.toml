@@ -1,0 +1,17 @@
+[pytest]
+# Stop with a clear message on an older pytest.
+minversion = "9.0"
+# Where the tests are, and how a test file, a class and a function are named.
+testpaths = ["tests",]
+# The docs extensions in docs/source/_ext are not part of the package. This lets the tests import
+# them (see tests/docs/).
+pythonpath = ["docs/source/_ext",]
+python_files = ["test_*.py", "*_test.py",]
+python_classes = ["Test*",]
+python_functions = ["test_*",]
+# -v: one line per test. --tb=short: short tracebacks. --strict-markers: an unknown marker is an
+# error. --strict-config: a mistake in this file is an error.
+addopts = ["-v", "--tb=short", "--strict-markers", "--strict-config"]
+# Every warning is an error, so a new deprecation is seen at once. A test that expects a warning
+# uses `pytest.warns`.
+filterwarnings = ["error"]
