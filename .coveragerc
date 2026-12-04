@@ -1,0 +1,13 @@
+[run]
+# Measure only the package, not the tests.
+source = pyml
+# Count each branch of an `if`, not only each line.
+branch = True
+
+[report]
+# List the lines that no test runs.
+show_missing = True
+# Do not list the files with 100% coverage.
+skip_covered = True
+# Fail when the total coverage is below 99%.
+fail_under = 99
