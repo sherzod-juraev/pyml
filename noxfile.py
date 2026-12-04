@@ -56,7 +56,7 @@ def sync(session: nox.Session, *flags: str) -> None:
 def _pytest(session: nox.Session) -> None:
     """Run pytest and check the coverage of the package.
 
-    The coverage is measured, with the settings of ``pyproject.toml``, only when no arguments
+    The coverage is measured, with the settings of ``.coveragerc``, only when no arguments
     follow ``--``. A single test or a selection of tests cannot reach the threshold of the
     whole package, so with arguments the session runs plain pytest.
 
