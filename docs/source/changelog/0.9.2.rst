@@ -1,0 +1,37 @@
+0.9.2
+=====
+
+Fixed
+-----
+
+- ``LogisticRegression``, ``RidgeClassifier``, ``LassoClassifier`` and ``ElasticNetClassifier``
+  raise ``ValueError`` when the loss becomes NaN or infinite, as the linear regressors do.
+  Before, ``RidgeClassifier`` and ``ElasticNetClassifier`` finished ``fit`` with NaN coefficients
+  and no error when ``learning_rate`` times ``alpha`` was large. (#141)
+- The ``NotFittedError`` that an estimator raises before ``fit`` had no space between its two
+  sentences (``... is not fitted yet.Call 'fit' ...``). It has one now. (#136)
+
+Documentation
+-------------
+
+- The ``score`` methods of the classifiers and the regressors list the errors that they really
+  raise: ``NotFittedError``, ``ValueError``, ``TypeError`` and ``ShapeMismatchError``. Before,
+  the docs said that every invalid input is a ``ValueError``. (#136)
+- The ``[source]`` links of the API pages open the code on GitHub at the commit of the build,
+  instead of a copy of the code inside the documentation. (#123)
+
+Development
+-----------
+
+- ``pyml.__author__`` is removed. The author, the name and the URLs of the project are written
+  in ``pyproject.toml`` only and the docs read them from there, and the URLs of ``pyml-datasets``
+  come from its installed metadata. The ``Issues`` URL is added to the project URLs. (#123, #125,
+  #137)
+- ``rumdl`` checks the Markdown files in the nox session ``lint``. (#127)
+- ``lychee`` checks the links of the Markdown files in the nox session ``linkcheck-md``, which
+  runs on a schedule together with the Sphinx link check. (#129)
+- The settings of the tools are in their own files (``ruff.toml``, ``pytest.toml``,
+  ``mypy.ini``, ``.coveragerc``, ``doc8.ini``, ``.rstcheck.cfg`` and ``rumdl.toml``).
+  ``pyproject.toml`` keeps only the interrogate table. (#131)
+- Dependency updates by Dependabot: ``rumdl``, ``sphinx-autodoc-typehints``, ``sphinx-sitemap``,
+  ``pyinstrument``, ``filelock`` and ``astral-sh/setup-uv``. (#122, #133, #134, #135)
