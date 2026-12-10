@@ -40,6 +40,16 @@ class TestFit:
 
         assert model.score(X, y) > 0.95
 
+    def test_raises_when_the_fit_diverges(self, two_blobs):
+        X, y = two_blobs()
+        model = ElasticNetClassifier(alpha=10.0, l1_ratio=0.2, learning_rate=1.0, max_iter=5000)
+
+        with (
+            np.errstate(all="ignore"),
+            pytest.raises(ValueError, match="NaN, infinity.*learning_rate"),
+        ):
+            model.fit(X, y)
+
 
 class TestValidateParams:
     @pytest.mark.parametrize(
