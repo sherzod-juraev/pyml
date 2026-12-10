@@ -155,7 +155,12 @@ class Classifier(ABC, BaseEstimator):
         NotFittedError
             If the estimator has not been fitted yet.
         ValueError
-            If X or y fail shape/dtype/finiteness validation.
+            If X is not 2D or contains NaN or infinity, or if y is not 1D.
+        TypeError
+            If X is not of floating-point type, or if y does not hold integer labels.
+        ShapeMismatchError
+            If X's feature count doesn't match the one seen during fit, or if X and y
+            have different numbers of samples.
         """
         y_pred = self.predict(X)
         return accuracy_score(y, y_pred)

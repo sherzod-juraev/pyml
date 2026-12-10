@@ -154,7 +154,13 @@ class Regressor(ABC, BaseEstimator):
         NotFittedError
             If the estimator has not been fitted yet.
         ValueError
-            If X or y fail shape/dtype/finiteness validation.
+            If X is not 2D or contains NaN or infinity, or if y is not 1D or contains
+            NaN or infinity.
+        TypeError
+            If X or y is not of floating-point type.
+        ShapeMismatchError
+            If X's feature count doesn't match the one seen during fit, or if X and y
+            have different numbers of samples.
         """
         y_pred = self.predict(X)
         return r2_score(y, y_pred)

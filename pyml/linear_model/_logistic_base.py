@@ -289,7 +289,8 @@ class _LogisticRegressionBase(Classifier):
         Subclasses implement this to add the derivative of their penalty
         with respect to ``coef``. The result is added to the base gradient
         before the parameter update. Unregularized models return 0.0, which
-        broadcasts over the coefficients.
+        broadcasts over the coefficients. A subclass that always returns an
+        array may declare the narrower ``FloatArray``.
 
         Parameters
         ----------
