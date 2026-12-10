@@ -172,7 +172,9 @@ class _LogisticRegressionBase(Classifier):
         Raises
         ------
         ValueError
-            If y does not contain exactly two distinct classes.
+            If y does not contain exactly two distinct classes, or if the loss becomes
+            NaN or infinite, which means that the fit diverges, for example because
+            ``learning_rate`` or ``alpha`` is too large.
         """
         classes = np.unique(y)
         if classes.shape[0] != 2:
@@ -188,6 +190,12 @@ class _LogisticRegressionBase(Classifier):
             y_pred = positive_probability(X, coef, intercept)
             residuals = y_pred - y_enc
             J_new = self._compute_loss(y_enc, y_pred, coef)
+            if ~np.isfinite(J_new):
+                raise ValueError(
+                    "The loss became NaN, infinity or a value too large for"
+                    f" dtype('{y_pred.dtype.name}'), so the fit diverges. Try a smaller"
+                    " learning_rate or alpha, or scale the features."
+                )
             grad_coef, grad_intercept = self._compute_gradient(X, residuals, coef)
             coef -= self.learning_rate * grad_coef
             if self.fit_intercept:
