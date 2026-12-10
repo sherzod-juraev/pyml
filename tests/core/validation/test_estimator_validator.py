@@ -37,6 +37,12 @@ class TestValidateIsFitted:
         with pytest.raises(NotFittedError, match="Call 'fit'"):
             validate_is_fitted(estimator)
 
+    def test_message_separates_its_two_sentences(self):
+        estimator = _Estimator(is_fitted=False)
+
+        with pytest.raises(NotFittedError, match=r"fitted yet\. Call 'fit'"):
+            validate_is_fitted(estimator)
+
 
 class TestValidateNFeatures:
     def test_does_not_raise_when_feature_count_matches(self):

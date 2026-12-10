@@ -32,7 +32,7 @@ def validate_is_fitted(estimator: SupportsDataValidation, /) -> None:
     """
     if not estimator.is_fitted_:
         raise NotFittedError(
-            f"This {type(estimator).__name__} instance is not fitted yet."
+            f"This {type(estimator).__name__} instance is not fitted yet. "
             "Call 'fit' with appropriate arguments before using this estimator."
         )
 
