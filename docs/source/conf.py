@@ -30,9 +30,7 @@ _DATASETS_URLS = dict(
     entry.split(", ", 1) for entry in metadata.metadata("pyml-datasets").get_all("Project-URL", [])
 )
 _DATASETS_REPOSITORY_URL = _DATASETS_URLS["Repository"]
-# pyml-datasets does not declare a Documentation URL in its metadata, so the address of its
-# documentation is written here, once. The root address opens the default version of the site.
-_DATASETS_DOCS_URL = "https://pyml-datasets.readthedocs.io"
+_DATASETS_DOCS_URL = _DATASETS_URLS["Documentation"]
 
 # --- Project Configurations --- #
 project = _PYPROJECT["name"]
