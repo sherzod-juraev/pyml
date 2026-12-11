@@ -1,0 +1,23 @@
+0.9.3
+=====
+
+Fixed
+-----
+
+- Parameters that no constraint checked are validated now: ``fit_intercept`` of the linear
+  models, ``outlier_label`` of ``RadiusNeighborsClassifier`` (an integer or ``None``) and of
+  ``RadiusNeighborsRegressor`` (a finite number or ``None``), and ``test_size``, ``shuffle`` and
+  ``random_state`` of ``train_test_split``. A wrong value raises ``InvalidParameterError`` that
+  names the parameter. Before, it passed without a word (``fit_intercept="no"`` worked as
+  ``True``) or failed later with an unclear message (``test_size=float("nan")``). The integers
+  0 and 1 are not accepted as ``fit_intercept`` any more, use ``False`` and ``True``. (#140)
+- ``train_test_split`` raises ``InvalidParameterError`` instead of ``ValueError`` when
+  ``test_size`` is not strictly between 0 and 1. ``InvalidParameterError`` is not a
+  ``ValueError``, so code that catches ``ValueError`` for this case has to catch the new
+  error. (#140)
+
+Development
+-----------
+
+- The internal constraints have a ``Finite`` constraint (NaN and infinities are rejected) and
+  ``InRange`` takes a ``closed`` argument to leave out one or both ends of the interval. (#140)

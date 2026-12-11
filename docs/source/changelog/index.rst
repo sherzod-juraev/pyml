@@ -17,6 +17,7 @@ the `GitHub Releases <github_releases_>`__ page.
 .. toctree::
     :maxdepth: 1
 
+    0.9.3
     0.9.2
     0.9.1
     0.9.0
