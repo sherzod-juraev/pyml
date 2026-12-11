@@ -19,7 +19,10 @@ import pytest
 import pyml
 from pyml.core.base.estimator import BaseEstimator
 from pyml.core.exceptions import InvalidParameterError, NotFittedError, ShapeMismatchError
+from pyml.core.validation.constraints import AnyOf, Constraint
+from pyml.ensemble import RandomForestClassifier, RandomForestRegressor
 from pyml.pipeline import Pipeline
+from pyml.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from tests.registry import ENTRIES, Entry, by_family, ids
 
 CLASSIFIERS = by_family("classifier")
@@ -306,22 +309,6 @@ class TestEmptyInputContract:
         assert result.shape == (0,)
 
 
-# Constructor parameters that no constraint checks yet. Validating them changes behaviour,
-# so it is decided in its own issue; delete the entry when the constraint is added.
-UNVALIDATED_PARAMS: dict[str, set[str]] = {
-    "RadiusNeighborsClassifier": {"outlier_label"},
-    "RadiusNeighborsRegressor": {"outlier_label"},
-    "ElasticNet": {"fit_intercept"},
-    "ElasticNetClassifier": {"fit_intercept"},
-    "Lasso": {"fit_intercept"},
-    "LassoClassifier": {"fit_intercept"},
-    "LinearRegression": {"fit_intercept"},
-    "LogisticRegression": {"fit_intercept"},
-    "Ridge": {"fit_intercept"},
-    "RidgeClassifier": {"fit_intercept"},
-}
-
-
 class TestParamsContract:
     @pytest.mark.parametrize("entry", ENTRIES, ids=ids(list(ENTRIES)))
     def test_get_params_round_trips_through_the_constructor(self, entry):
@@ -349,10 +336,9 @@ class TestParamsContract:
     @pytest.mark.parametrize("entry", ENTRIES, ids=ids(list(ENTRIES)))
     def test_constraint_table_covers_exactly_the_constructor_parameters(self, entry):
         table = entry.cls._param_constraints
-        unvalidated = UNVALIDATED_PARAMS.get(entry.cls.__name__, set())
 
         if table:
-            assert set(table) == set(entry.build().get_params()) - unvalidated
+            assert set(table) == set(entry.build().get_params())
 
 
 class TestHyperparameterValidation:
@@ -386,6 +372,42 @@ class TestHyperparameterValidation:
         assert _fitted_state(model) == state_before
         model.set_params(**valid_params)
         assert np.array_equal(_output(entry, model, X), output_before)
+
+
+FOREST_AND_TREE = [
+    (RandomForestClassifier, DecisionTreeClassifier),
+    (RandomForestRegressor, DecisionTreeRegressor),
+]
+FOREST_AND_TREE_IDS = [forest.__name__ for forest, _ in FOREST_AND_TREE]
+SHARED_TREE_PARAMS = ("max_depth", "min_samples", "min_impurity_decrease", "random_state")
+
+
+def _same_constraint(left: Constraint[Any], right: Constraint[Any]) -> bool:
+    """Compare two constraints by type and by what they hold, including inner constraints."""
+    if type(left) is not type(right) or vars(left).keys() != vars(right).keys():
+        return False
+    for name, value in vars(left).items():
+        other = vars(right)[name]
+        if isinstance(value, Constraint):
+            if not _same_constraint(value, other):
+                return False
+        elif value != other:
+            return False
+    return True
+
+
+class TestForestParamsMatchTheTree:
+    @pytest.mark.parametrize(("forest", "tree"), FOREST_AND_TREE, ids=FOREST_AND_TREE_IDS)
+    @pytest.mark.parametrize("name", SHARED_TREE_PARAMS)
+    def test_a_parameter_that_goes_to_the_trees_has_the_same_constraint(self, forest, tree, name):
+        assert _same_constraint(forest._param_constraints[name], tree._param_constraints[name])
+
+    @pytest.mark.parametrize(("forest", "tree"), FOREST_AND_TREE, ids=FOREST_AND_TREE_IDS)
+    def test_max_features_as_a_count_has_the_constraint_of_the_tree(self, forest, tree):
+        max_features = forest._param_constraints["max_features"]
+
+        assert isinstance(max_features, AnyOf)
+        assert _same_constraint(max_features.options[0], tree._param_constraints["max_features"])
 
 
 class TestCopyContract:

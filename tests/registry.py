@@ -66,6 +66,9 @@ _SOLVER_INVALID: tuple[dict[str, Any], ...] = (
     {"max_iter": 100.0},
     {"tol": -1e-9},
     {"tol": _NAN},
+    {"fit_intercept": 1},
+    {"fit_intercept": "yes"},
+    {"fit_intercept": None},
 )
 _ALPHA_INVALID: tuple[dict[str, Any], ...] = ({"alpha": -0.1}, {"alpha": _NAN}, {"alpha": _INF})
 _L1_RATIO_INVALID: tuple[dict[str, Any], ...] = (
@@ -138,6 +141,9 @@ ENTRIES: tuple[Entry, ...] = (
             {"radius": 0.0},
             {"radius": _NAN},
             {"radius": _INF},
+            {"outlier_label": 1.5},
+            {"outlier_label": True},
+            {"outlier_label": "noise"},
             *_NEIGHBORS_INVALID,
         ),
     ),
@@ -182,6 +188,9 @@ ENTRIES: tuple[Entry, ...] = (
             {"radius": 0.0},
             {"radius": _NAN},
             {"radius": _INF},
+            {"outlier_label": _NAN},
+            {"outlier_label": _INF},
+            {"outlier_label": -_INF},
             *_NEIGHBORS_INVALID,
         ),
     ),

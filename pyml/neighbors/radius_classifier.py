@@ -11,7 +11,7 @@ from scipy.stats import mode
 from ..core.base import Classifier
 from ..core.exceptions import NoNeighborsError
 from ..core.options import DISTANCE_METRIC, NEIGHBORS_WEIGHTS
-from ..core.validation.constraints import Positive
+from ..core.validation.constraints import Integer, OrNone, Positive
 
 if TYPE_CHECKING:
     from typing import Any, ClassVar
@@ -118,6 +118,7 @@ class RadiusNeighborsClassifier(Classifier):
         "radius": Positive(finite=True),
         "metric": DISTANCE_METRIC,
         "weights": NEIGHBORS_WEIGHTS,
+        "outlier_label": OrNone(Integer()),
     }
 
     def __init__(

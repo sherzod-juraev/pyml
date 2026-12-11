@@ -10,7 +10,7 @@ from scipy.spatial.distance import cdist
 from ..core.base import Regressor
 from ..core.exceptions import NoNeighborsError
 from ..core.options import DISTANCE_METRIC, NEIGHBORS_WEIGHTS
-from ..core.validation.constraints import Positive
+from ..core.validation.constraints import Finite, OrNone, Positive
 
 if TYPE_CHECKING:
     from typing import Any, ClassVar
@@ -106,6 +106,7 @@ class RadiusNeighborsRegressor(Regressor):
         "radius": Positive(finite=True),
         "metric": DISTANCE_METRIC,
         "weights": NEIGHBORS_WEIGHTS,
+        "outlier_label": OrNone(Finite()),
     }
 
     def __init__(
