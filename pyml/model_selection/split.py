@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..core.exceptions import InvalidParameterError, ShapeMismatchError
-from ..core.validation.constraints import Bool, Integer, OrNone
+from ..core.validation.constraints import Bool, InRange, Integer, OrNone
 from ..core.validation.data_validator import validate_sample_count, validate_target
 from ..core.validation.decorators import validate_params
 
@@ -39,8 +39,7 @@ def _validate_inputs(
     ------
     ValueError
         If X or y is not the expected number of dimensions, X contains
-        NaN/infinite values, test_size is not strictly between 0 and 1,
-        or the resulting test set would be empty.
+        NaN/infinite values, or the resulting test set would be empty.
     TypeError
         If X is not floating-point, or y is neither floating-point nor
         integer.
@@ -64,10 +63,6 @@ def _validate_inputs(
             "Found input variables with inconsistent numbers of samples: "
             f"[{X.shape[0]}, {y.shape[0]}]"
         )
-    if test_size <= 0 or test_size >= 1:
-        raise ValueError(
-            f"test_size must be between 0.0 and 1.0 (exclusive). Got {test_size} instead."
-        )
     n_test = int(X.shape[0] * test_size)
     if n_test == 0:
         raise ValueError(
@@ -76,6 +71,11 @@ def _validate_inputs(
         )
 
 
+@validate_params(
+    test_size=InRange(low=0.0, high=1.0, closed="neither"),
+    shuffle=Bool(),
+    random_state=OrNone(Integer(minimum=0)),
+)
 def train_test_split(
     X: FeatureMatrix,
     y: ClassificationTarget | RegressionTarget,
@@ -89,6 +89,11 @@ def train_test_split(
     ClassificationTarget | RegressionTarget,
 ]:
     """Split feature and target arrays into random train and test subsets.
+
+    .. versionchanged:: 0.9.3
+        A ``test_size`` outside ``(0, 1)`` raises ``InvalidParameterError``
+        instead of ``ValueError``. ``shuffle`` and ``random_state`` are
+        checked as well.
 
     Parameters
     ----------
@@ -120,10 +125,13 @@ def train_test_split(
 
     Raises
     ------
+    InvalidParameterError
+        If test_size is not strictly between 0 and 1, shuffle is not a
+        bool, or random_state is neither None nor a non-negative
+        integer.
     ValueError
-        If X or y fail shape/finiteness validation, test_size is not
-        strictly between 0 and 1, or the resulting test set would be
-        empty.
+        If X or y fail shape/finiteness validation, or the resulting
+        test set would be empty.
     TypeError
         If X or y have an invalid dtype.
     ShapeMismatchError

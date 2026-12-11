@@ -9,19 +9,42 @@ from pyml.model_selection.split import _BaseKFold
 
 
 class TestValidation:
-    def test_rejects_test_size_zero(self, rng):
+    @pytest.mark.parametrize("test_size", [0.0, 1.0, -0.1, 1.5, np.nan, np.inf])
+    def test_rejects_test_size_outside_zero_and_one(self, rng, test_size):
         X = rng.uniform(0, 10, size=(10, 2))
         y = rng.uniform(0, 10, size=10)
 
-        with pytest.raises(ValueError, match="between 0.0 and 1.0"):
-            train_test_split(X, y, test_size=0.0)
+        with pytest.raises(InvalidParameterError, match="test_size"):
+            train_test_split(X, y, test_size=test_size)
 
-    def test_rejects_test_size_one(self, rng):
+    def test_rejects_test_size_given_by_position(self, rng):
         X = rng.uniform(0, 10, size=(10, 2))
         y = rng.uniform(0, 10, size=10)
 
-        with pytest.raises(ValueError, match="between 0.0 and 1.0"):
-            train_test_split(X, y, test_size=1.0)
+        with pytest.raises(InvalidParameterError, match="test_size"):
+            train_test_split(X, y, 1.0)
+
+    @pytest.mark.parametrize("shuffle", [1, 0, "yes", None])
+    def test_rejects_invalid_shuffle(self, rng, shuffle):
+        X = rng.uniform(0, 10, size=(10, 2))
+        y = rng.uniform(0, 10, size=10)
+
+        with pytest.raises(InvalidParameterError, match="shuffle"):
+            train_test_split(X, y, shuffle=shuffle)
+
+    @pytest.mark.parametrize("random_state", [-1, 1.5, "7", True])
+    def test_rejects_invalid_random_state(self, rng, random_state):
+        X = rng.uniform(0, 10, size=(10, 2))
+        y = rng.uniform(0, 10, size=10)
+
+        with pytest.raises(InvalidParameterError, match="random_state"):
+            train_test_split(X, y, random_state=random_state)
+
+    def test_checks_the_parameters_before_the_data(self, rng):
+        X_1d = rng.uniform(size=10)
+
+        with pytest.raises(InvalidParameterError, match="test_size"):
+            train_test_split(X_1d, rng.uniform(size=10), test_size=1.0)
 
     def test_rejects_test_size_that_yields_empty_test_set(self, rng):
         X = rng.uniform(0, 10, size=(3, 2))
