@@ -11,11 +11,13 @@ otherwise slip through silently.
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Collection
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
 from ..exceptions import InvalidParameterError
+
+_Closed = Literal["both", "neither", "left", "right"]
 
 
 class Constraint[T](ABC):
@@ -150,24 +152,59 @@ class Positive(Constraint[float | int]):
             raise InvalidParameterError(f"{name} must be a {qualifier} number, got {value!r}.")
 
 
-class InRange(Constraint[float | int]):
-    """Constraint for a number in the closed interval ``[low, high]``."""
+class Finite(Constraint[float | int]):
+    """Constraint for a finite number.
 
-    def __init__(self, *, low: float | int, high: float | int) -> None:
-        """Initialize this constraint with the interval bounds.
+    Any real number is accepted, negative or zero as well. NaN and both
+    infinities are rejected.
+    """
+
+    def check(self, name: str, value: float | int) -> None:
+        """Check that ``value`` is neither NaN nor infinite.
+
+        Parameters
+        ----------
+        name : str
+            Parameter name, used in the error message.
+        value : float or int
+            Parameter value to check.
+
+        Raises
+        ------
+        InvalidParameterError
+            If ``value`` is NaN or infinite.
+        """
+        if not math.isfinite(value):
+            raise InvalidParameterError(f"{name} must be a finite number, got {value!r}.")
+
+
+class InRange(Constraint[float | int]):
+    """Constraint for a number in the interval between ``low`` and ``high``.
+
+    The interval is closed by default, ``[low, high]``. ``closed`` can leave
+    out one or both ends.
+    """
+
+    def __init__(self, *, low: float | int, high: float | int, closed: _Closed = "both") -> None:
+        """Initialize this constraint with the interval bounds and ends.
 
         Parameters
         ----------
         low : float or int
-            Smallest allowed value (inclusive).
+            Lower bound of the interval.
         high : float or int
-            Largest allowed value (inclusive).
+            Upper bound of the interval.
+        closed : {"both", "neither", "left", "right"}, optional
+            Which ends belong to the interval: ``"both"`` (the default) for
+            ``[low, high]``, ``"neither"`` for ``(low, high)``, ``"left"``
+            for ``[low, high)`` and ``"right"`` for ``(low, high]``.
         """
         self.low: float | int = low
         self.high: float | int = high
+        self.closed: _Closed = closed
 
     def check(self, name: str, value: float | int) -> None:
-        """Check that ``value`` lies in ``[low, high]``.
+        """Check that ``value`` lies in the interval.
 
         Parameters
         ----------
@@ -181,16 +218,23 @@ class InRange(Constraint[float | int]):
         InvalidParameterError
             If ``value`` is outside the interval or NaN.
         """
-        if not (self.low <= value and value <= self.high):
+        left_closed = self.closed in ("both", "left")
+        right_closed = self.closed in ("both", "right")
+        above_low = self.low <= value if left_closed else self.low < value
+        below_high = value <= self.high if right_closed else value < self.high
+
+        if not (above_low and below_high):
+            opening = "[" if left_closed else "("
+            closing = "]" if right_closed else ")"
             raise InvalidParameterError(
-                f"{name} must be in [{self.low}, {self.high}], got {value!r}."
+                f"{name} must be in {opening}{self.low}, {self.high}{closing}, got {value!r}."
             )
 
 
 class Choice(Constraint[str]):
     """Constraint for a value taken from a fixed set of strings."""
 
-    def __init__(self, options: Collection[str], /):
+    def __init__(self, options: Collection[str], /) -> None:
         """Initialize this constraint with the allowed values.
 
         Parameters

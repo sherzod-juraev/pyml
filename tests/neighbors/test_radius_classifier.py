@@ -29,11 +29,27 @@ class TestValidateParams:
         with pytest.raises(InvalidParameterError, match="euclidean.*cityblock.*chebyshev"):
             RadiusNeighborsClassifier(radius=1.0, metric="euclidian").fit(X, y)  # type: ignore[arg-type]
 
+    def test_error_message_names_outlier_label(self, rng):
+        X = rng.uniform(0, 10, size=(10, 2))
+        y = np.array([0, 1] * 5)
+
+        with pytest.raises(InvalidParameterError, match="outlier_label"):
+            RadiusNeighborsClassifier(radius=1.0, outlier_label=1.5).fit(X, y)  # type: ignore[arg-type]
+
     def test_accepts_boundary_values(self, rng):
         X = rng.uniform(0, 10, size=(10, 2))
         y = np.array([0, 1] * 5)
 
         model = RadiusNeighborsClassifier(radius=1e-9).fit(X, y)
+
+        assert model.is_fitted_ is True
+
+    @pytest.mark.parametrize("outlier_label", [-1, 0, 7, np.int64(-1)])
+    def test_accepts_any_integer_outlier_label(self, rng, outlier_label):
+        X = rng.uniform(0, 10, size=(10, 2))
+        y = np.array([0, 1] * 5)
+
+        model = RadiusNeighborsClassifier(radius=1.0, outlier_label=outlier_label).fit(X, y)
 
         assert model.is_fitted_ is True
 

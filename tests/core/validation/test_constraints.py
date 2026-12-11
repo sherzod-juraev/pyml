@@ -11,6 +11,7 @@ from pyml.core.validation.constraints import (
     Bool,
     Choice,
     Constraint,
+    Finite,
     InRange,
     Integer,
     NonNegative,
@@ -165,6 +166,22 @@ class TestPositive:
             Positive().check("radius", -2.5)
 
 
+class TestFinite:
+    @pytest.mark.parametrize(
+        "value", [0, 0.0, -3, 2.5, -1e300, 1e-300, np.float64(-2.5), np.int64(7)]
+    )
+    def test_accepts_any_finite_number(self, value):
+        Finite().check("outlier_label", value)
+
+    @pytest.mark.parametrize("value", [NAN, INF, -INF, np.float64("nan"), np.float64("inf")])
+    def test_rejects_nan_and_both_infinities(self, value):
+        with pytest.raises(
+            InvalidParameterError,
+            match=_exact(f"outlier_label must be a finite number, got {value!r}."),
+        ):
+            Finite().check("outlier_label", value)
+
+
 class TestInRange:
     @pytest.mark.parametrize("value", [0, 0.0, 0.25, 1, 1.0, np.float64(0.5)])
     def test_accepts_the_bounds_and_values_between_them(self, value):
@@ -177,23 +194,61 @@ class TestInRange:
         ):
             InRange(low=0, high=1).check("p", value)
 
-    def test_lower_bound_is_inclusive(self):
-        InRange(low=2, high=5).check("p", 2)
-
-        with pytest.raises(InvalidParameterError):
-            InRange(low=2, high=5).check("p", 1.999)
-
-    def test_upper_bound_is_inclusive(self):
-        InRange(low=2, high=5).check("p", 5)
-
-        with pytest.raises(InvalidParameterError):
-            InRange(low=2, high=5).check("p", 5.001)
-
     def test_message_shows_both_bounds(self):
         with pytest.raises(
             InvalidParameterError, match=_exact("l1_ratio must be in [0.5, 2.5], got 3.")
         ):
             InRange(low=0.5, high=2.5).check("l1_ratio", 3)
+
+    @pytest.mark.parametrize(
+        ("closed", "value"),
+        [
+            ("both", 2),
+            ("both", 3.5),
+            ("both", 5),
+            ("neither", 3.5),
+            ("left", 2),
+            ("left", 3.5),
+            ("right", 3.5),
+            ("right", 5),
+        ],
+    )
+    def test_closed_decides_which_bounds_are_accepted(self, closed, value):
+        InRange(low=2, high=5, closed=closed).check("p", value)
+
+    @pytest.mark.parametrize(
+        ("closed", "value"),
+        [
+            ("both", 1.999),
+            ("both", 5.001),
+            ("neither", 1.999),
+            ("neither", 2),
+            ("neither", 5),
+            ("neither", 5.001),
+            ("left", 1.999),
+            ("left", 5),
+            ("left", 5.001),
+            ("right", 1.999),
+            ("right", 2),
+            ("right", 5.001),
+        ],
+    )
+    def test_closed_decides_which_bounds_are_rejected(self, closed, value):
+        with pytest.raises(InvalidParameterError):
+            InRange(low=2, high=5, closed=closed).check("p", value)
+
+    @pytest.mark.parametrize("closed", ["both", "neither", "left", "right"])
+    def test_nan_is_rejected_whatever_closed_is(self, closed):
+        with pytest.raises(InvalidParameterError):
+            InRange(low=2, high=5, closed=closed).check("p", NAN)
+
+    @pytest.mark.parametrize(
+        ("closed", "interval"),
+        [("both", "[2, 5]"), ("neither", "(2, 5)"), ("left", "[2, 5)"), ("right", "(2, 5]")],
+    )
+    def test_message_writes_the_interval_with_the_ends_that_belong_to_it(self, closed, interval):
+        with pytest.raises(InvalidParameterError, match=_exact(f"p must be in {interval}, got 9.")):
+            InRange(low=2, high=5, closed=closed).check("p", 9)
 
     def test_bounds_are_keyword_only(self):
         with pytest.raises(TypeError):

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..core.base import Regressor
-from ..core.validation.constraints import Integer, NonNegative, Positive
+from ..core.validation.constraints import Bool, Integer, NonNegative, Positive
 from ..metrics.regression import _mean_squared_error
 from ._functions import linear_output
 
@@ -91,6 +91,7 @@ class _LinearModelBase(Regressor):
         "learning_rate": Positive(finite=True),
         "max_iter": Integer(minimum=1),
         "tol": NonNegative(),
+        "fit_intercept": Bool(),
     }
 
     def __init__(
