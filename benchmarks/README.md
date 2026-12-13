@@ -1,13 +1,13 @@
 # Benchmarks and profiling
 
-Tools that answer "where does the time go?" and "how much did a change move it?" with a
-measurement instead of a guess. They are for the maintainers: nothing here is part of the package,
-and nothing here runs in the CI.
+Tools for measuring where the run time of `pyml` is spent and how a change affects it, so that
+decisions about performance rest on measurements. They are intended for the maintainers: nothing
+here is part of the package, and nothing here runs in the CI.
 
 | Question | Tool |
 |:--|:--|
-| Where does the time of this script go? | `run.py profile` (below) |
-| How much faster or slower is this version than that one? | `asv` ([Compare versions with asv](#compare-versions-with-asv)) |
+| Which parts of a script take the most time? | `run.py profile` (below) |
+| How does the speed differ between two versions? | `asv` ([Compare versions with asv](#compare-versions-with-asv)) |
 
 The dependency groups and the Nox sessions are described in
 [CONTRIBUTING.md](../CONTRIBUTING.md).
@@ -27,9 +27,12 @@ python benchmarks/run.py profile examples/tree/decision-tree-classifier.py
 ```
 
 The path can be any Python file: an example, a script of your own. Run the command by the
-path of `run.py`, from any folder. Do not use `python -m benchmarks`: `-m` and `-c` put the
-current folder first on `sys.path`, so from the repository root they could import the source
-tree instead of the installed `pyml`.
+path of `run.py`, from any folder.
+
+> [!WARNING]
+> Do not use `python -m benchmarks`. The `-m` and `-c` options put the current folder first on
+> `sys.path`, so from the repository root they could import the source tree instead of the
+> installed `pyml`.
 
 | Option | Meaning |
 |:--|:--|
@@ -38,17 +41,18 @@ tree instead of the installed `pyml`.
 | `--interval SECONDS` | Time between two `pyinstrument` samples (default 0.001). |
 
 The script runs twice, once per profiler. They never run together, because each one slows
-the other down and bends its numbers. The `matplotlib` backend is set to `Agg`, so examples do
-not open windows.
+the other down and distorts its measurements. Unless `MPLBACKEND` is already set, the
+`matplotlib` backend is `Agg`, so examples do not open windows.
 
 ## Reading the output
 
 1. **`pyinstrument` tree.** The share of the wall-clock time in each call, from the script
-   down to the function. It answers "where does the time go?". Start here.
+   down to the function. It shows where the time is spent. Start here.
 2. **`cProfile` by cumulative time.** The same question from exact call counting, with the
    number of calls (`ncalls`) next to each function.
-3. **`cProfile` by number of calls.** It answers "how often?". A function with a huge `ncalls`
-   and a tiny time per call is overhead of the loop around it, not of the function itself.
+3. **`cProfile` by number of calls.** It shows how often each function is called. A function with a
+   huge `ncalls` and a tiny time per call is overhead of the loop around it, not of the function
+   itself.
 
 Limits to keep in mind:
 
@@ -60,41 +64,24 @@ Limits to keep in mind:
 - Read the numbers of one machine against the numbers of the same machine. Do not copy numbers
   into issues as if they were facts about the library.
 
-## Recipes
+## Past findings
 
-These are the two findings that started this folder, as they were at v0.5.1. After an
-optimization the output changes, which is how to see that it worked.
+Profiling v0.5.1 led to the two findings below, which started this folder. Both have been
+optimized since, so the current code no longer shows them.
 
-### Loop overhead in the logistic models
-
-```bash
-python benchmarks/run.py profile examples/linear-model/elastic-net-classifier.py
-```
-
-In the table by cumulative time, `_compute_loss`, `_compute_gradient` and `_predict_proba`
-have the same `ncalls`, hundreds of thousands: one call per iteration of the training loop,
-each taking tens of microseconds on arrays of a few kilobytes. The table by number of calls
-shows the NumPy functions behind them (`sum`, `clip`, ...) with several calls per iteration.
-The time is the overhead of many tiny NumPy calls, which in-place operations or `out=` do not
-remove.
-
-### Validation inside the loss of the regression models
-
-```bash
-python benchmarks/run.py profile examples/linear-model/ridge.py
-```
-
-In the `pyinstrument` tree, `_compute_loss` is about half of `_fit`. It calls the public
-`mean_squared_error`, and about half of that is `_validate_regression_inputs`. In the
-`cProfile` table, `_validate_regression_inputs` has almost the same `ncalls` as `_compute_loss`:
-the input is validated again on every iteration of the loop.
+- **Loop overhead in the logistic models.** `_compute_loss`, `_compute_gradient` and
+  `_predict_proba` had the same `ncalls`, hundreds of thousands: one call per iteration of the
+  training loop, on small arrays. The time was the overhead of many tiny NumPy calls.
+- **Validation inside the loss of the regression models.** `_compute_loss` was about half of
+  `_fit`, because it called the public `mean_squared_error`, which validated the input again on
+  every iteration.
 
 ## Compare versions with asv
 
 `asv` (airspeed velocity) builds `pyml` of any revision in its own virtual environment, runs the
 suite of `benchmarks/asv/` against it and prints two revisions side by side. It is configured by
 `asv.conf.json` in the repository root. Profile first to find *where* the time goes, then use
-`asv` to show *how much* a change moved it.
+`asv` to show *how much* a change affected it.
 
 ### Setup
 
@@ -195,12 +182,17 @@ The check depends on the change, so it is not kept in the repository.
 
 ### Add a benchmark
 
-A benchmark is a class in a file `benchmarks/asv/bench_<family>.py`. The files follow the
-folders of `pyml/` (`linear_model`, `tree`, ...). A family gets a file when a change to it needs
-a measurement, not before.
+A benchmark is added only when existing code is made faster than in an earlier version, for
+example by optimizing a model or moving it to Cython. A new model does not get one with its
+first version, which is why the suite covers only some families.
 
-- **One class per model and behaviour:** `<Model>Fit`, `<Model>Predict`. The methods are
-  `time_fit` and `time_predict`.
+A benchmark is a class in a file `benchmarks/asv/bench_<family>.py`. The files follow the
+folders of `pyml/` (`linear_model`, `tree`, ...).
+
+- **One class per model and behaviour:** `<Model>Fit` with `time_fit`, `<Model>Predict` with
+  `time_predict` (and `time_predict_proba`). When one change touches several models, a family
+  class takes the model as a parameter (`RegressorFamilyFit`, `LogisticFamilyFit`).
+  `DecisionTreeRegressorBench` times both `fit` and `predict`.
 - `params` and `param_names` are always given. A parameter that is a size takes it from
   `benchmarks/asv/_data.py` (`N_SMALL`, `N_LARGE`).
 - **The data comes from `_data.py`**, from a fixed seed, so that two revisions are timed on the
@@ -212,13 +204,15 @@ a measurement, not before.
   models), so that two revisions do the same work and the ratio shows the cost of one step. Then
   check that `n_iter_` equals `max_iter`: a model that stops early (a loss that repeats exactly)
   measures a fraction of the work.
-- **Do not rename a benchmark or change its parameters.** Results are stored under the name and
-  the parameters, so a change drops the old results out of the comparison. Add a new
-  benchmark next to the old one instead.
 - **Write the benchmark before the optimization** and measure the baseline on the old code.
 - Use only the public API of `pyml` that exists in the revisions you want to compare. `asv`
   reports a benchmark that raises as failed for that revision.
 - `asv check` imports the suite and reports the errors without running it.
+
+> [!IMPORTANT]
+> Do not rename a benchmark or change its parameters. Results are stored under the name and the
+> parameters, so a change drops the old results out of the comparison. Add a new benchmark next
+> to the old one instead.
 
 ## Conventions
 

@@ -47,8 +47,8 @@ version = release
 
 # --- RST Substitutions --- #
 _HOME_DESCRIPTION = (
-    "A machine learning library built from scratch on NumPy and SciPy — "
-    "no TensorFlow, no PyTorch, just the math."
+    "A machine learning library written from scratch on NumPy and SciPy, "
+    "without deep learning frameworks."
 )
 
 # Text that Sphinx adds to the start of every .rst file, so the substitutions |home_description|

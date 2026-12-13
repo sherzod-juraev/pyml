@@ -4,9 +4,9 @@ How to add and change things in the docs. [docs/README.md](README.md) is the map
 documentation (layout, extensions, the PDF build, known trade-offs); this file holds the recipes.
 Running the checks and the live preview is described in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Where things go
+## File locations
 
-| I want to ...                          | I change                                                                 |
+| Task                                   | Location                                                                 |
 |:---------------------------------------|:-------------------------------------------------------------------------|
 | Document a new class                   | `docs/source/api-reference/<family>/`, see [API reference](#api-reference) |
 | Add a worked example for a model       | `examples/<family>/<model>.py`, see [Examples](#examples)                |
@@ -41,12 +41,12 @@ class. Copy a page of the same family and change the class name, so that the hea
 - The content comes from the class docstring, which is where the math, the parameters and the
   `.. plot::` demo are written, see "Docstrings" in CONTRIBUTING.md. The page itself stays short.
 
-- A class that is added, changed or deprecated carries `.. versionadded:: X.Y.Z`,
-  `.. versionchanged:: X.Y.Z` or `.. deprecated:: X.Y.Z` in its docstring, directly after the
-  one-line summary. Sphinx draws it as a note on the page, so the reader sees from which release a
-  class exists. `X.Y.Z` is the version being developed, and it must have a page in `changelog/`.
-  The rule and the check before a release are in "Docstrings" in CONTRIBUTING.md. Classes
-  released before the rule have no marker.
+- A class, function or method that is added, changed or deprecated carries
+  `.. versionadded:: X.Y.Z`, `.. versionchanged:: X.Y.Z` or `.. deprecated:: X.Y.Z` in its
+  docstring, directly after the one-line summary. Sphinx draws it as a note on the page, so the
+  reader sees from which release it applies. `X.Y.Z` is the version being developed; its page in
+  `changelog/` is written in the release pull request. The rule and the check before a release
+  are in "Docstrings" in CONTRIBUTING.md. Classes released before the rule have no marker.
 
 - A new family also needs a card in `docs/source/api-reference/index.rst`.
 
@@ -121,7 +121,7 @@ Rules:
 - Read `get_info(name).categorical` before choosing a dataset for a distance-based model: a
   categorical feature is stored as integer codes, and the model would treat the codes as numbers.
   `auto_mpg` and `penguins` contain `NaN`; pyml does not impute, so drop or avoid them.
-- Name the folder and the script with hyphens (`linear-regression.py`), see "Where things go".
+- Name the folder and the script with hyphens (`linear-regression.py`), see "File locations".
   A script is run, never imported, so the hyphens do no harm: ruff and mypy accept them.
 - Files that start with an underscore (`_helpers.py`) are not run as examples. A helper that the
   examples import is a module, so its name needs underscores, not hyphens.
@@ -201,7 +201,10 @@ set in the plot code.
 
 sphinx-gallery runs a script again only when the file changes (it compares an MD5). It does not
 notice that **pyml** or **pyml-datasets** changed. After such a change, delete the generated
-folder of the family, not `docs/source/examples/` itself, because `index.rst` there is tracked:
+folder of the family.
+
+> [!WARNING]
+> Do not delete `docs/source/examples/` itself, because `index.rst` there is tracked.
 
 ```bash
 # Windows (PowerShell)
@@ -239,7 +242,7 @@ One CSS file per part of the site, all listed in `html_css_files` in `conf.py`:
 | `tabs.css`          | The tab sets of `sphinx-design`; the active tab keeps its underline.          |
 | `code_blocks.css`   | Code blocks and the copy button (colors of the syntax are in `pygments.css`). |
 | `gallery.css`       | The pages made by sphinx-gallery: images, thumbnails, download buttons.       |
-| `about.css`         | The author's photo on the About page.                                         |
+| `about.css`         | The author's monogram on the About page.                                      |
 
 A link in the header, in the left sidebar and in "On this page" shows three different signs,
 and they are the same everywhere:
@@ -252,7 +255,7 @@ Hover rules are inside `@media (hover: hover)`, so touch screens do not keep a h
 The theme draws its own borders and backgrounds on these links, so the rules use `!important`
 and `content: none` for the theme's pseudo-elements; do not remove them when tidying.
 
-## Things that break quietly
+## Silent failure modes
 
 - **Windows paths in `conf.py`.** sphinx-gallery matches `filename_pattern` against the full
   path, which has `\` on Windows. A pattern with only `/` matches nothing there: the page is
@@ -267,7 +270,7 @@ and `content: none` for the theme's pseudo-elements; do not remove them when tid
 
 ```bash
 uv run nox -s docs      # deletes the old build, then sphinx-lint, doc8, rstcheck and the build
-uv run nox -s lint      # ruff, includes the example scripts
+uv run nox -s lint      # style checks, includes the example scripts
 uv run nox -s types     # mypy strict, includes the example scripts
 ```
 

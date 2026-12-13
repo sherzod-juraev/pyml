@@ -2,7 +2,7 @@
 
 The documentation is a [Sphinx](https://www.sphinx-doc.org/) project with the
 [PyData theme](https://pydata-sphinx-theme.readthedocs.io/). Everything lives in `docs/source/`.
-This file is a map: what is where, and why a few things are set up the way they are.
+This file describes the layout of the documentation and the reasons behind its setup.
 
 How to run the checks and the live preview is described in [CONTRIBUTING.md](../CONTRIBUTING.md)
 (`nox -s docs`, "Live documentation"). How to add a page, an API entry or an example is in
@@ -39,9 +39,10 @@ Each module has a docstring that explains its usage and limits. In short:
 
 | Extension            | What it does                                                          | Config (`conf.py`)   |
 |:---------------------|:----------------------------------------------------------------------|:---------------------|
-| `pyml_hide_bases`    | Hides internal base classes from the "Bases:" line of a class: names starting with `_` and the names in `pyml_hidden_bases`. A hidden base is replaced by its own parents, one level only. | `pyml_hidden_bases` |
+| `pyml_hide_bases`    | Hides internal base classes from the "Bases:" line of a class: names starting with `_` and the names in `pyml_hidden_bases`. A hidden base is replaced by its nearest visible ancestors. | `pyml_hidden_bases` |
 | `pyml_themed_plot`   | Replaces the `plot` directive: every block is drawn twice, once with `light.mplstyle` and once with `dark.mplstyle`, and the theme shows the one that matches the visitor's mode. Other builders (LaTeX, text) get the light image only. | `pyml_plot_styles` |
 | `pyml_empty_sidebar` | Hides the empty left sidebar on pages whose top-level section has no sub-pages. | none |
+| `pyml_gallery_groups` | Splits the example cards of a family page into groups, each with a heading and a sentence. | `pyml_gallery_groups` |
 | `pyml_dataset_info`  | Adds `.. dataset-info:: <name>`: a table, notes and the citation of a `pyml-datasets` dataset, read from the package while the docs are built. | none |
 | `pyml_gallery_scraper` | Light and dark images for the sphinx-gallery examples (the gallery counterpart of `pyml_themed_plot`). | `image_scrapers` and `reset_modules` in `sphinx_gallery_conf` |
 
@@ -111,10 +112,12 @@ works too, but needs Perl.
   as sub-sections of an unrelated section.
 - **`.. only:: html` blocks** (the grid cards) do not exist in the PDF.
 
-## Things that break quietly
+## Silent failure modes
 
-- `pyml_hide_bases` is connected with `priority=400` on purpose: `sphinx_autodoc_typehints` also
-  rewrites the bases of a class and runs at the default 500. Run later, the hook has no effect.
+> [!IMPORTANT]
+> `pyml_hide_bases` is connected with `priority=400` on purpose: `sphinx_autodoc_typehints` also
+> rewrites the bases of a class and runs at the default 500. Run later, the hook has no effect.
+
 - The theme shows the left sidebar even when it is empty if the toctrees are `:hidden:` (they are
   here). `pyml_empty_sidebar` exists for that reason; turning `sidebar_includehidden` off would
   empty the sidebar everywhere.
@@ -127,19 +130,10 @@ library needs to work around.
 
 - **API Reference is not alphabetical.** Pages under `api-reference/` go supervised, then unsupervised,
   then utilities (Core, Linear Model, Naive Bayes, Neighbors, Tree, Ensemble, Cluster, Preprocessing,
-  Model Selection, Metrics). The `examples/` gallery uses the same order, for consistency.
+  Pipeline, Model Selection, Metrics). The `examples/` gallery uses the same order, for consistency.
 - **Only integer and boolean hyper-parameters are checked for type.** `fit` rejects out-of-range
   values with `InvalidParameterError` (a negative `alpha`, `n_clusters=0`), and integer and
   boolean parameters are also checked for type, so `n_clusters=2.5`, `max_iter="10"`,
   `max_depth=3.0` and `bootstrap=1` are rejected too. Float parameters get no dedicated type
   check: `alpha="1"` fails with a plain `TypeError` from the comparison. Type checks on every
-  constructor were left out to keep the estimators small. `fit_intercept` and `outlier_label` are
-  not validated at all yet: checking them changes behaviour, so it is decided in its own issue
-  (see `UNVALIDATED_PARAMS` in `tests/test_estimator_contract.py`).
-- **`train_test_split` raises `ValueError`, not `InvalidParameterError`.** It is a function, not an
-  estimator, so it does not declare `_param_constraints`; it validates its own arguments and
-  raises `ValueError` (and `TypeError`). `InvalidParameterError` is not a subclass of
-  `ValueError`, so code that handles errors from both an estimator's `fit` and `train_test_split`
-  has to catch both. A NaN `test_size` or a negative `random_state` is also a plain `ValueError`.
-  This may be unified in a later release. The `Raises` section of the docstring is the public
-  documentation of this behaviour.
+  constructor were left out to keep the estimators small.

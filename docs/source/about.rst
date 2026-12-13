@@ -23,7 +23,7 @@ About
 
                 NumPy and SciPy only
 
-            No TensorFlow, no PyTorch, just the math.
+            The library does not depend on deep learning frameworks.
 
         .. grid-item-card::
             :text-align: center
