@@ -1,25 +1,17 @@
 # Contributing
 
 > [!NOTE]
-> This is a personal, educational project. I am not
-> actively seeking contributors at this time.
+> pyml is a personal project, and contributions are not actively sought at this time.
 
-However, this project is open-source under the
-[MIT License](LICENSE), and you are **welcome to**:
-
-- **Fork** this repository.
-- **Copy** the code.
-- **Modify** it for your own needs.
-- **Develop** your own version independently.
-
-If you build something interesting, I would love to hear about it.
+The project is open source under the [MIT License](LICENSE), so it may be forked, modified and
+developed independently.
 
 Everyone who takes part in the issues and pull requests of this repository is expected to
 follow the [Code of Conduct](CODE_OF_CONDUCT.md). A security problem is reported privately, as
 described in the [Security Policy](SECURITY.md), not in a public issue.
 
-The rest of this file is also a map of the project: where things are, how to check them, and
-how a new model or a release is done.
+The rest of this file describes the structure of the project, the checks, and the procedures
+for adding a model and making a release.
 
 ## Quick start
 
@@ -68,6 +60,7 @@ pyml/
 ├── .python-version             # Default Python for uv (3.13, as in the CI lint and docs)
 ├── .readthedocs.yaml           # Read the Docs config
 ├── .rstcheck.cfg               # rstcheck settings
+├── asv.conf.json               # asv settings (speed comparison)
 ├── CODE_OF_CONDUCT.md          # Code of conduct (Contributor Covenant 3.0)
 ├── CONTRIBUTING.md             # This file
 ├── doc8.ini                    # doc8 settings
@@ -100,10 +93,13 @@ pyml/
 Each tool has its own settings file in the repository root, so that `pyproject.toml` stays short:
 `ruff.toml`, `pytest.toml`, `mypy.ini`, `.coveragerc`, `doc8.ini`, `.rstcheck.cfg`,
 `rumdl.toml` and `lychee.toml`. The nox sessions call the tools without any option, and each
-tool finds its file on its own. A tool reads the first settings file that it finds and never
-merges it with another, so a table for the same tool left in `pyproject.toml` would be ignored
-without a warning; do not add one. The exception is interrogate, which reads only
-`pyproject.toml` or `setup.cfg`, so its table stays in `pyproject.toml`.
+tool finds its file on its own.
+
+> [!WARNING]
+> Do not add a table for one of these tools to `pyproject.toml`. A tool reads the first settings
+> file that it finds and never merges it with another, so the table would be ignored without a
+> warning. The exception is interrogate, which reads only `pyproject.toml` or `setup.cfg`, so its
+> table stays in `pyproject.toml`.
 
 ### Dependency groups
 
@@ -111,22 +107,22 @@ The development tools are defined as dependency groups in [pyproject.toml](pypro
 Groups are not part of the package metadata, so users who install pyml never see them. The
 runtime dependencies (NumPy and SciPy) stay in `[project].dependencies`.
 
-| Group           |                      Purpose                      |
-|:----------------|:-------------------------------------------------:|
-| `dev-test`      |     pytest, pytest-sugar, pytest-cov              |
-| `dev-lint`      |                   ruff and rumdl                  |
-| `dev-types`     |                    mypy, scipy-stubs              |
-| `dev-docstring` |                    interrogate                    |
-| `dev-profile`   |                   pyinstrument                    |
-| `dev-bench`     |                        asv                        |
-| `dev`           |           All the `dev-*` groups above            |
-| `examples`      |    matplotlib and pyml-datasets (the example scripts) |
-| `docs-lint`     |          doc8, rstcheck, sphinx-lint              |
-| `docs-links`    |               lychee-bin (lychee)                |
-| `docs-build`    | `examples`, Sphinx, sphinx-gallery and the other extensions |
-| `docs`          |           `docs-lint` and `docs-build`            |
-| `docs-live`     | `docs-build` and sphinx-autobuild (live preview)  |
-| `nox`           |       Nox, which runs all the quality checks      |
+| Group | Purpose |
+|:------|:--------|
+| `dev-test` | pytest, pytest-sugar, pytest-cov |
+| `dev-lint` | ruff and rumdl |
+| `dev-types` | mypy, scipy-stubs |
+| `dev-docstring` | interrogate |
+| `dev-profile` | pyinstrument |
+| `dev-bench` | asv |
+| `dev` | All the `dev-*` groups above |
+| `examples` | matplotlib and pyml-datasets (the example scripts) |
+| `docs-lint` | doc8, rstcheck, sphinx-lint |
+| `docs-links` | lychee-bin (lychee) |
+| `docs-build` | `examples`, Sphinx, sphinx-gallery and the other extensions |
+| `docs` | `docs-lint` and `docs-build` |
+| `docs-live` | `docs-build` and sphinx-autobuild (live preview) |
+| `nox` | Nox, which runs all the quality checks |
 
 `uv sync` installs pyml and the `dev` group. Other groups are added on request:
 
@@ -148,7 +144,9 @@ uv run mypy pyml
 
 ### Changing dependencies
 
-- `uv.lock` is generated by uv and is committed. Never edit it by hand.
+> [!WARNING]
+> `uv.lock` is generated by uv and is committed. Never edit it by hand.
+
 - Add or remove a dependency with uv, so that `pyproject.toml` and `uv.lock` change together:
 
 ```bash
@@ -173,17 +171,17 @@ environments. Nox creates a separate virtual environment for each session with u
 only the dependency groups that session needs from `uv.lock`, and runs the configured
 commands. This guarantees reproducibility across machines and Python versions.
 
-| Session      |      Python       |                             What it runs                              |
-|:-------------|:-----------------:|:---------------------------------------------------------------------:|
-| `lint`       |       3.13        |  ruff check, ruff format --check and rumdl check (the Markdown files)  |
-| `types`      |       3.13        |                  mypy (strict) on `pyml`, `tests`, `examples` and `benchmarks` |
-| `docstrings` |       3.13        |             interrogate, docstring coverage must be 100%              |
-| `tests`      | 3.12, 3.13, 3.14  |                   pytest and the coverage of `pyml`                   |
-| `docs`       |       3.13        |  deletes the old build; sphinx-lint, doc8, rstcheck, `sphinx-build -W`; runs every example |
-| `linkcheck`  |       3.13        |         Sphinx linkcheck, validity of every link in the docs          |
-| `linkcheck-md` |     3.13        |         lychee, validity of every link in the Markdown files          |
-| `tests-min`  |       3.12        |     as `tests`, with the oldest NumPy and SciPy that pyml supports    |
-| `package`    |       3.13        |   builds the wheel, checks its contents, imports an installed copy    |
+| Session | Python | What it runs |
+|:--------|:------:|:-------------|
+| `lint` | 3.13 | ruff check, ruff format --check and rumdl check (the Markdown files) |
+| `types` | 3.13 | mypy (strict) on `pyml`, `tests`, `examples` and `benchmarks` |
+| `docstrings` | 3.13 | interrogate, docstring coverage must be 100% |
+| `tests` | 3.12, 3.13, 3.14 | pytest and the coverage of `pyml` |
+| `docs` | 3.13 | deletes the old build; sphinx-lint, doc8, rstcheck, `sphinx-build -W`; runs every example |
+| `linkcheck` | 3.13 | Sphinx linkcheck, validity of every link in the docs |
+| `linkcheck-md` | 3.13 | lychee, validity of every link in the Markdown files |
+| `tests-min` | 3.12 | as `tests`, with the oldest NumPy and SciPy that pyml supports |
+| `package` | 3.13 | builds the wheel, checks its contents, imports an installed copy |
 
 `nox` without arguments runs every session except `linkcheck` and `linkcheck-md`, which need the
 network and are slow. A session stops at its first failing command, so fix it and run the
@@ -247,13 +245,6 @@ first, so it runs every script each time.
 - A private base or mixin that defines `__init__` calls `super().__init__()` first. It comes
   before `Classifier`/`Regressor` in the MRO, so without the call `BaseEstimator.__init__`
   never runs and `is_fitted_` is missing.
-- A failed `fit` must leave the estimator as it was. `_fit` reads and writes no attribute that
-  ends in an underscore while it runs: it computes with local values and passes them to helper
-  methods as arguments, then stores every fitted attribute together as its last step. The base
-  classes record `n_features_in_` and `is_fitted_` only after `_fit` returns. Pure functions that
-  both `_fit` and `_predict` need live in a module such as `pyml/linear_model/_functions.py`.
-  `Pipeline` is the exception: it fits its steps in place, so when a step fails it marks itself as
-  not fitted.
 - Errors come from the hierarchy in `pyml/core/exceptions/`, starting at `PymlError`.
 - The constructor only stores the hyper-parameters. They are validated in `fit`, see
   [Validating hyper-parameters](#validating-hyper-parameters).
@@ -262,6 +253,15 @@ first, so it runs every script each time.
 - Files use LF line endings on every operating system. `.gitattributes` enforces this in Git,
   and `.editorconfig` makes editors save new files that way (PyCharm reads it out of the box,
   VS Code needs the EditorConfig extension).
+
+> [!IMPORTANT]
+> A failed `fit` must leave the estimator as it was. `_fit` reads and writes no attribute that
+> ends in an underscore while it runs: it computes with local values and passes them to helper
+> methods as arguments, then stores every fitted attribute together as its last step. The base
+> classes record `n_features_in_` and `is_fitted_` only after `_fit` returns. Pure functions that
+> both `_fit` and `_predict` need live in a module such as `pyml/linear_model/_functions.py`.
+> `Pipeline` is the exception: it fits its steps in place, so when a step fails it marks itself
+> as not fitted.
 
 ### Validating hyper-parameters
 
@@ -308,10 +308,9 @@ class _DecisionTreeBase(ABC):
   `from __future__ import annotations`. Only the names used in annotations alone (`ClassVar`,
   `Any`, `Constraint`) may go under `if TYPE_CHECKING:`.
 - **What goes in the table.** Only checks that do not need the data. A check that needs the data,
-  such as `n_clusters` against `n_samples`, stays in `_fit`. A parameter that is deliberately
-  not checked is listed in `UNVALIDATED_PARAMS` in `tests/test_estimator_contract.py`, with the
-  reason in [Known trade-offs](docs/README.md#known-trade-offs); the contract test fails when a
-  parameter has neither a constraint nor an entry there.
+  such as `n_clusters` against `n_samples`, stays in `_fit`. Every parameter of `__init__` needs
+  a constraint: the contract test fails when the table of an estimator does not match its
+  constructor.
 - **Functions.** A function or method that is not the `fit` of an estimator, such as the
   `__init__` of a splitter, uses `@validate_params(name=constraint, ...)` from the same module.
   It checks the named arguments on every call, whether they are passed by position, by keyword
@@ -363,12 +362,12 @@ def predict(self, X, /): ...
   disagree with the signature later. Say what the value means when that is not obvious, for
   example what `None` does.
 - Concrete public models also get a `.. plot::` demo. Abstract bases do not.
-- Version markers: a class that is added, changed or deprecated from now on gets
-  `.. versionadded:: X.Y.Z`, `.. versionchanged:: X.Y.Z` or `.. deprecated:: X.Y.Z` in its
-  class docstring, directly after the one-line summary and before `Parameters`. `X.Y.Z` is the
-  version being developed. Before a release, list the markers with
-  `git grep -n -E "version(added|changed)|deprecated::" -- pyml` and check them. Models
-  released before this rule have no marker, see the [changelog](docs/source/changelog/index.rst).
+- Version markers: a class, function or method that is added, changed or deprecated from now on
+  gets `.. versionadded:: X.Y.Z`, `.. versionchanged:: X.Y.Z` or `.. deprecated:: X.Y.Z` in its
+  docstring, directly after the one-line summary and before `Parameters`. `X.Y.Z` is the version
+  being developed. Before a release, list the markers with
+  `git grep -n -E "version(added|changed)|deprecated::" -- pyml` and check them. Models released
+  before this rule have no marker, see the [changelog](docs/source/changelog/index.rst).
 
 ### Tests
 
