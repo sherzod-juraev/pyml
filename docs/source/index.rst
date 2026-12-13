@@ -4,11 +4,11 @@ pyml
 ====
 .. only:: html
 
-    A machine learning library built from scratch on NumPy and SciPy — no TensorFlow,
-    no PyTorch, just the math.
+    A machine learning library written from scratch on NumPy and SciPy. It does not depend
+    on deep learning frameworks.
 
-    Shared estimator architecture (Regressor, Classifier, Transformer, Clusterer),
-    manual gradient derivations, and full mathematical documentation.
+    Its estimators share one interface (Regressor, Classifier, Transformer, Clusterer), and
+    the API reference gives the formulas behind the models.
 
 .. toctree::
     :hidden:
