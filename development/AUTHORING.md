@@ -1,8 +1,8 @@
 # Authoring the documentation
 
-How to add and change things in the docs. [docs/README.md](README.md) is the map of the
+How to add and change things in the docs. [DOCUMENTATION.md](DOCUMENTATION.md) is the map of the
 documentation (layout, extensions, the PDF build, known trade-offs); this file holds the recipes.
-Running the checks and the live preview is described in [CONTRIBUTING.md](../CONTRIBUTING.md).
+Running the checks and the live preview is described in [SETUP.md](SETUP.md).
 
 ## File locations
 
@@ -12,7 +12,7 @@ Running the checks and the live preview is described in [CONTRIBUTING.md](../CON
 | Add a worked example for a model       | `examples/<family>/<model>.py`, see [Examples](#examples)                |
 | Add a whole new family                 | both of the above, plus a card and a toctree entry in the two index pages |
 | Change the order of the header links   | the `toctree` in `docs/source/index.rst`                                 |
-| Write a release page                   | `docs/source/changelog/X.Y.Z.rst`, see "Changelog" in CONTRIBUTING.md    |
+| Write a release page                   | `docs/source/changelog/X.Y.Z.rst`, see "Changelog" in RELEASING.md    |
 | Change colors or fonts of the site     | `docs/source/_static/css/`, see [Styling](#styling)                      |
 | Change the colors of the plots         | `docs/source/_plot_styles/light.mplstyle` and `dark.mplstyle`            |
 | Describe a dataset on a page           | `.. dataset-info:: <name>`, see [Examples](#examples)                    |
@@ -39,14 +39,14 @@ class. Copy a page of the same family and change the class name, so that the hea
   that is in no toctree makes the build fail (`-W`).
 
 - The content comes from the class docstring, which is where the math, the parameters and the
-  `.. plot::` demo are written, see "Docstrings" in CONTRIBUTING.md. The page itself stays short.
+  `.. plot::` demo are written, see "Docstrings" in CONVENTIONS.md. The page itself stays short.
 
 - A class, function or method that is added, changed or deprecated carries
   `.. versionadded:: X.Y.Z`, `.. versionchanged:: X.Y.Z` or `.. deprecated:: X.Y.Z` in its
   docstring, directly after the one-line summary. Sphinx draws it as a note on the page, so the
   reader sees from which release it applies. `X.Y.Z` is the version being developed; its page in
   `changelog/` is written in the release pull request. The rule and the check before a release
-  are in "Docstrings" in CONTRIBUTING.md. Classes released before the rule have no marker.
+  are in "Docstrings" in CONVENTIONS.md. Classes released before the rule have no marker.
 
 - A new family also needs a card in `docs/source/api-reference/index.rst`.
 
@@ -224,7 +224,7 @@ examples show the current data and notes.
 ## Plots outside the gallery
 
 `.. plot::` in a docstring or an `.rst` page works as usual, and is drawn in the light and the
-dark theme by `pyml_themed_plot`. See "Plots" in [docs/README.md](README.md#plots).
+dark theme by `pyml_themed_plot`. See "Plots" in [DOCUMENTATION.md](DOCUMENTATION.md#plots).
 
 ## Styling
 

@@ -349,7 +349,7 @@ html_css_files = [
 
 # --- LaTeX / PDF Output --- #
 # The program that builds the PDF. The settings of the page are in _latex/pyml.sty, see "PDF" in
-# docs/README.md.
+# development/DOCUMENTATION.md.
 latex_engine = "xelatex"
 
 latex_elements = {
