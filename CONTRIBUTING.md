@@ -252,6 +252,8 @@ first, so it runs every script each time.
   methods as arguments, then stores every fitted attribute together as its last step. The base
   classes record `n_features_in_` and `is_fitted_` only after `_fit` returns. Pure functions that
   both `_fit` and `_predict` need live in a module such as `pyml/linear_model/_functions.py`.
+  `Pipeline` is the exception: it fits its steps in place, so when a step fails it marks itself as
+  not fitted.
 - Errors come from the hierarchy in `pyml/core/exceptions/`, starting at `PymlError`.
 - The constructor only stores the hyper-parameters. They are validated in `fit`, see
   [Validating hyper-parameters](#validating-hyper-parameters).

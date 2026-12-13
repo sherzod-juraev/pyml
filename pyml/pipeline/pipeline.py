@@ -35,8 +35,8 @@ class Pipeline(BaseEstimator):
     transformers with ``transform`` and hand the result to the last step. The
     transformers are fitted in place, so the objects in ``steps`` are the fitted
     ones. If a step raises while fitting, the steps before it have already been
-    fitted again, so they are not restored. The pipeline itself keeps its
-    ``is_fitted_`` as it was.
+    fitted again and are not restored, so the pipeline is marked as not fitted.
+    Call ``fit`` again before using it.
 
     The last step is a supervised model (regressor or classifier) or a
     clusterer. Which of the methods work depends on it: ``predict`` needs a
@@ -56,7 +56,9 @@ class Pipeline(BaseEstimator):
     steps : list of tuple
         The steps as given. Fitting changes the estimators inside, not the list.
     is_fitted_ : bool
-        True after ``fit``.
+        True after a successful ``fit``. A ``fit`` that fails in one of the steps
+        sets it to False. A ``fit`` that rejects ``steps`` or the presence of y
+        fits no step and leaves it as it was.
 
     Notes
     -----
@@ -80,6 +82,10 @@ class Pipeline(BaseEstimator):
 
     def fit(self, X: npt.NDArray[Any], y: npt.NDArray[Any] | None = None, /) -> Self:
         """Fit the transformers and the last step.
+
+        .. versionchanged:: 0.9.4
+            A ``fit`` that fails in one of the steps marks the pipeline as not
+            fitted.
 
         Parameters
         ----------
@@ -109,6 +115,8 @@ class Pipeline(BaseEstimator):
                 raise ValidationError(
                     f"The last step {type(final).__name__} is supervised, so y is required."
                 )
+            # The steps change from here on, so a failure must not leave the pipeline fitted.
+            self.is_fitted_ = False
             Xt = self._apply_transformers(transformers, X, True)
             final.fit(Xt, y)
         else:
@@ -116,6 +124,7 @@ class Pipeline(BaseEstimator):
                 raise ValidationError(
                     f"The last step {type(final).__name__} is a clusterer, so y must be None."
                 )
+            self.is_fitted_ = False
             Xt = self._apply_transformers(transformers, X, True)
             final.fit(Xt)
         self.is_fitted_ = True
