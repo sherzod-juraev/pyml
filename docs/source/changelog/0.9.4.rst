@@ -1,0 +1,9 @@
+0.9.4
+=====
+
+Fixed
+-----
+
+- ``Pipeline`` is marked as not fitted when a refit fails in one of its steps, so ``predict``
+  raises ``NotFittedError``. Before, the pipeline stayed fitted and predicted without an error,
+  with transformers fitted on the new data and a last step fitted on the old data. (#142)
