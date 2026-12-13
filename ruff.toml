@@ -49,7 +49,7 @@ ignore = [
 convention = "numpy"
 
 [lint.per-file-ignores]
-# Tests: no docstring rules (the tests carry no docstrings, see "Tests" in CONTRIBUTING.md), no
+# Tests: no docstring rules (the tests carry no docstrings, see "Tests" in development/CONVENTIONS.md), no
 # N802 (function names) and no SIM (simplification) rules.
 "tests/**/*.py" = [
     "D",

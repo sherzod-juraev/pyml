@@ -114,7 +114,8 @@ docs = [
     {include-group = "docs-build"},
 ]
 # `docs-build` and sphinx-autobuild, which rebuilds the pages and reloads the browser while you
-# edit (see "Live documentation" in CONTRIBUTING.md).
+# edit (see "Live documentation" in
+# development/SETUP.md).
 docs-live = [
     {include-group = "docs-build"},
     "sphinx-autobuild>=2025.8.25",
@@ -124,8 +125,8 @@ nox = ["nox>=2026.10.20"]
 
 # --- Source of dependencies that are not on PyPi --- #
 # pyml-datasets (group `examples`) is installed from the main branch of its repository.
-# `uv lock --upgrade-package pyml-datasets` moves it to the newest commit, see "Releasing" in
-# CONTRIBUTING.md.
+# `uv lock --upgrade-package pyml-datasets` moves it to the newest commit, see
+# development/RELEASING.md.
 [tool.uv.sources]
 pyml-datasets = { git = "https://github.com/sherzod-juraev/pyml-datasets.git", branch = "main" }
 

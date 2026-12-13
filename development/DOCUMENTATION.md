@@ -4,10 +4,10 @@ The documentation is a [Sphinx](https://www.sphinx-doc.org/) project with the
 [PyData theme](https://pydata-sphinx-theme.readthedocs.io/). Everything lives in `docs/source/`.
 This file describes the layout of the documentation and the reasons behind its setup.
 
-How to run the checks and the live preview is described in [CONTRIBUTING.md](../CONTRIBUTING.md)
+How to run the checks and the live preview is described in [SETUP.md](SETUP.md)
 (`nox -s docs`, "Live documentation"). How to add a page, an API entry or an example is in
-[AUTHORING.md](AUTHORING.md). Documenting a new model is step 6 of "Adding a model" in
-CONTRIBUTING.md.
+[AUTHORING.md](AUTHORING.md). Documenting a new model is step 6 of
+[ADDING-A-MODEL.md](ADDING-A-MODEL.md).
 
 ## Layout
 

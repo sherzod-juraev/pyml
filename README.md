@@ -117,9 +117,8 @@ uv run nox          # lint, types, tests, ...
 
 | Document | Contents |
 |:---------|:---------|
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, conventions, adding a model, releasing |
-| [docs/README.md](docs/README.md) | Documentation build and its silent failure modes |
-| [docs/AUTHORING.md](docs/AUTHORING.md) | Adding pages, API entries and examples |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | First steps, commits and versions |
+| [development/](development/README.md) | Setup, conventions, adding a model, documentation, releasing |
 | [benchmarks/README.md](benchmarks/README.md) | Profiling and speed comparison |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Standards of conduct |
 | [SECURITY.md](SECURITY.md) | Private vulnerability reporting |

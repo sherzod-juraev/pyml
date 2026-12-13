@@ -10,7 +10,7 @@ here is part of the package, and nothing here runs in the CI.
 | How does the speed differ between two versions? | `asv` ([Compare versions with asv](#compare-versions-with-asv)) |
 
 The dependency groups and the Nox sessions are described in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+[SETUP.md](../development/SETUP.md).
 
 ## Setup
 
