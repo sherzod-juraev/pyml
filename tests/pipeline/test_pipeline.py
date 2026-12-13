@@ -162,6 +162,80 @@ class TestFit:
 
         assert pipeline.is_fitted_ is False
 
+    def test_failed_last_step_on_refit_marks_the_pipeline_not_fitted(self, two_blobs):
+        X, y = two_blobs()
+        pipeline = Pipeline([("scaler", StandardScaler()), ("model", LogisticRegression())])
+        pipeline.fit(X, y)
+        three_classes = np.arange(len(y)) % 3
+
+        with pytest.raises(ValueError, match="exactly 2 distinct classes"):
+            pipeline.fit(X + 50.0, three_classes)
+
+        assert pipeline.is_fitted_ is False
+        with pytest.raises(NotFittedError, match="Pipeline"):
+            pipeline.predict(X)
+
+    def test_failed_transformer_on_refit_marks_the_pipeline_not_fitted(self, regression_data):
+        X, y = regression_data
+        pipeline = Pipeline(
+            [("first", MinMaxScaler()), ("second", StandardScaler()), ("model", Ridge())]
+        ).fit(X, y)
+        broken = X.copy()
+        broken[0, 0] = np.nan
+
+        with pytest.raises(ValueError, match="NaN"):
+            pipeline.fit(broken, y)
+
+        assert pipeline.is_fitted_ is False
+
+    def test_failed_clusterer_on_refit_marks_the_pipeline_not_fitted(self, two_blobs):
+        X, _ = two_blobs()
+        pipeline = Pipeline([("scaler", StandardScaler()), ("kmeans", KMeans(2, random_state=0))])
+        pipeline.fit(X)
+
+        with pytest.raises(InvalidParameterError, match="n_clusters"):
+            pipeline.fit(X[:1])
+
+        assert pipeline.is_fitted_ is False
+
+    def test_refit_after_a_failure_works_again(self, regression_data):
+        X, y = regression_data
+        pipeline = Pipeline([("scaler", StandardScaler()), ("model", Ridge())]).fit(X, y)
+        with pytest.raises(ShapeMismatchError):
+            pipeline.fit(X, y[:10])
+
+        pipeline.fit(X, y)
+
+        assert pipeline.is_fitted_ is True
+
+    @pytest.mark.parametrize(
+        ("steps", "with_y"),
+        [
+            (None, False),
+            ([], True),
+        ],
+    )
+    def test_rejected_call_keeps_the_fitted_pipeline(self, steps, with_y, regression_data):
+        X, y = regression_data
+        pipeline = Pipeline([("scaler", StandardScaler()), ("model", Ridge())]).fit(X, y)
+        if steps is not None:
+            pipeline.set_params(steps=steps)
+
+        with pytest.raises((InvalidParameterError, ValidationError)):
+            pipeline.fit(X, y if with_y else None)
+
+        assert pipeline.is_fitted_ is True
+
+    def test_rejected_y_keeps_a_fitted_clusterer_pipeline(self, two_blobs):
+        X, y = two_blobs()
+        pipeline = Pipeline([("scaler", StandardScaler()), ("kmeans", KMeans(2, random_state=0))])
+        pipeline.fit(X)
+
+        with pytest.raises(ValidationError, match="y must be None"):
+            pipeline.fit(X, y)
+
+        assert pipeline.is_fitted_ is True
+
     def test_data_errors_come_from_the_step(self, regression_data):
         X, y = regression_data
         X = X.copy()
