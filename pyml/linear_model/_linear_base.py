@@ -83,7 +83,7 @@ class _LinearModelBase(Regressor):
         features. If features have very different ranges (e.g. one
         column in the thousands, another between 0 and 1), the loss
         surface becomes elongated and convergence can be slow or
-        unstable. Standardizing X (e.g. with a future StandardScaler)
+        unstable. Standardizing X (e.g. with StandardScaler)
         before fitting is strongly recommended.
     """
 

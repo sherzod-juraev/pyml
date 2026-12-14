@@ -88,9 +88,11 @@ class Ridge(_LinearModelBase):
     .. note::
         As with all gradient-descent-based linear models here, features
         should be standardized before fitting — otherwise the penalty is
-        applied unevenly across features of different scales. The
-        default ``alpha=1.0`` follows the same convention as
-        scikit-learn's ``Ridge``, which assumes standardized inputs.
+        applied unevenly across features of different scales. The penalty is
+        added to the loss averaged over the samples, so the same ``alpha``
+        keeps the same weight when the number of samples changes. The
+        default ``alpha=1.0`` is only a starting value: tune it for your
+        data.
 
     .. plot::
 
