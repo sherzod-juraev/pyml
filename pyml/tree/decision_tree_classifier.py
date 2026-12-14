@@ -30,8 +30,9 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
     .. math::
         Gini = 1 - \sum_{i=1}^{k} p_i^2
 
-    Gini is 0 when a node is pure (all samples share one class) and
-    approaches 1 as classes become more evenly mixed. Each leaf predicts
+    Gini is 0 when a node is pure (all samples share one class) and is
+    largest, :math:`1 - 1/k`, when all k classes have equal shares, which
+    is 0.5 for two classes. Each leaf predicts
     the majority class among the samples that reach it, and
     ``predict_proba`` returns the share of each class among those
     samples.

@@ -30,12 +30,13 @@ class KNNRegressor(Regressor):
     and averaging their target values:
 
     .. math::
-        \hat{y} = \frac{1}{k} \sum_{i \in N_k(x)} y_i
+        \hat{y} = \frac{\sum_{i \in N_k(x)} w_i \cdot y_i}{\sum_{i \in N_k(x)} w_i}
 
-    where :math:`N_k(x)` is the set of the k training samples closest to
-    the query point x. Unlike the gradient-descent-based models, KNN has
-    no training phase beyond storing the data — all computation happens
-    at prediction time.
+    where :math:`N_k(x)` is the set of the k training samples closest to the
+    query point x, and w_i = 1 for uniform weighting or w_i = 1 / (d_i +
+    \epsilon) for distance weighting. Unlike the gradient-descent-based
+    models, KNN has no training phase beyond storing the data — all
+    computation happens at prediction time.
 
     Parameters
     ----------

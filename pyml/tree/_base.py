@@ -3,7 +3,7 @@
 Centralizes the shared recursive tree-building algorithm (greedy,
 exhaustive threshold search per feature) and prediction traversal for
 decision tree models. Subclasses supply their own split-quality
-measure and leaf-value rule, allowing classification (Gini/entropy)
+measure and leaf-value rule, allowing classification (Gini)
 and regression (variance) trees to reuse the same tree-construction
 machinery.
 """
@@ -122,8 +122,8 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
             \frac{n_{left}}{n} I(left) + \frac{n_{right}}{n} I(right)
         \right)
 
-    where :math:`I` is the impurity measure (Gini impurity, entropy, or
-    variance, depending on the subclass), :math:`n` is the number of
+    where :math:`I` is the impurity measure (Gini impurity or variance,
+    depending on the subclass), :math:`n` is the number of
     samples at the parent node, and :math:`n_{left}`, :math:`n_{right}`
     are the sample counts in each child. The threshold and feature that
     maximize this gain are chosen at each node.
@@ -614,8 +614,7 @@ class _DecisionTreeBase[ScalarT: np.number[Any]](ABC):
         """Compute this node's impurity before splitting — lower is purer.
 
         Subclasses implement this with their specific measure (e.g.
-        Gini impurity or entropy for classification, variance for
-        regression).
+        Gini impurity for classification, variance for regression).
 
         Parameters
         ----------

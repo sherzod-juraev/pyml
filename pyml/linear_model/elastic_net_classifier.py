@@ -109,10 +109,12 @@ class ElasticNetClassifier(_LogisticRegressionBase):
         weights as ``RidgeClassifier(alpha=a / 2)``.
 
     .. note::
-        As with all gradient-descent-based models here, features should
-        be standardized before fitting. The defaults ``alpha=1.0`` and
-        ``l1_ratio=0.5`` follow the same convention as scikit-learn's
-        ``ElasticNet``.
+        As with all gradient-descent-based models here, features should be
+        standardized before fitting. The penalty is added to the loss
+        averaged over the samples, so the same ``alpha`` keeps the same
+        weight when the number of samples changes. The defaults
+        ``alpha=1.0`` and ``l1_ratio=0.5`` are only starting values: tune
+        them for your data.
 
     .. plot::
 

@@ -75,9 +75,11 @@ class RidgeClassifier(_LogisticRegressionBase):
         toward unbounded magnitudes while still reducing loss.
 
     .. note::
-        As with all gradient-descent-based models here, features should
-        be standardized before fitting. The default ``alpha=1.0`` follows
-        the same convention as scikit-learn's ``RidgeClassifier``.
+        As with all gradient-descent-based models here, features should be
+        standardized before fitting. The penalty is added to the loss
+        averaged over the samples, so the same ``alpha`` keeps the same
+        weight when the number of samples changes. The default ``alpha=1.0``
+        is only a starting value: tune it for your data.
 
     .. plot::
 
