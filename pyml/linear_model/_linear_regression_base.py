@@ -1,38 +1,37 @@
-"""Abstract base class for gradient-descent-based linear models.
+"""Abstract base class for gradient-descent-based linear regression models.
 
 Centralizes the shared fit loop (gradient descent with early
-stopping) and prediction logic for linear models. Subclasses supply
-their own loss and gradient computation, allowing regularized
-variants (Ridge, Lasso) to reuse the same optimization machinery.
+stopping), the squared-error loss and the prediction logic for linear
+regression models. The hyperparameters and the penalty hooks come from
+``_LinearModelBase``, so regularized variants (Ridge, Lasso, ElasticNet)
+reuse the same optimization machinery.
 """
 
 from __future__ import annotations
 
-from abc import abstractmethod
 from typing import TYPE_CHECKING
 
 import numpy as np
 
 from ..core.base import Regressor
-from ..core.validation.constraints import Bool, Integer, NonNegative, Positive
 from ..metrics.regression import _mean_squared_error
 from ._functions import linear_output
+from ._linear_model_base import _LinearModelBase
 
 if TYPE_CHECKING:
-    from typing import Any, ClassVar
+    from typing import Any
 
     import numpy.typing as npt
 
     from ..core.dtypes import FeatureMatrix, RegressionTarget
-    from ..core.validation.constraints import Constraint
 
     _FloatArray = npt.NDArray[np.floating[Any]]
 
 
-class _LinearModelBase(Regressor):
-    r"""Abstract base class for linear models fit via gradient descent.
+class _LinearRegressionBase(_LinearModelBase, Regressor):
+    r"""Abstract base class for linear regression models fit via gradient descent.
 
-    All linear models share the same prediction rule:
+    All linear regression models share the same prediction rule:
 
     .. math::
         \hat{y} = Xw + b
@@ -43,9 +42,12 @@ class _LinearModelBase(Regressor):
         w \leftarrow w - \alpha \frac{\partial J}{\partial w}, \quad
         b \leftarrow b - \alpha \frac{\partial J}{\partial b}
 
-    Subclasses differ only in how the loss J and its gradient are
-    computed, which lets them add regularization terms without
-    duplicating the optimization loop.
+    Subclasses differ only in the penalty they add to the mean squared
+    error, through the hooks ``_penalty_loss`` and ``_penalty_gradient``
+    declared in ``_LinearModelBase``, which lets them add regularization
+    terms without duplicating the optimization loop. The hyperparameters
+    (``learning_rate``, ``max_iter``, ``tol`` and ``fit_intercept``) are
+    described in ``_LinearModelBase``.
 
     The fit loop works on local coefficients and an intercept, and the hooks
     that compute the loss and the gradient receive the coefficients as an
@@ -53,19 +55,6 @@ class _LinearModelBase(Regressor):
     model is being fitted. ``coef_``, ``intercept_`` and ``n_iter_`` are stored
     together when the loop is done, so a fit that raises leaves the previous
     model as it was.
-
-    Parameters
-    ----------
-    learning_rate : float, optional
-        Step size alpha for each gradient descent update.
-    max_iter : int, optional
-        Maximum number of gradient descent iterations.
-    tol : float, optional
-        Minimum absolute change in loss between consecutive iterations
-        required to continue optimizing; if the change falls below this,
-        training stops early.
-    fit_intercept : bool, optional
-        Whether to fit an intercept term b. If False, b remains 0.
 
     Attributes
     ----------
@@ -86,40 +75,6 @@ class _LinearModelBase(Regressor):
         unstable. Standardizing X (e.g. with StandardScaler)
         before fitting is strongly recommended.
     """
-
-    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
-        "learning_rate": Positive(finite=True),
-        "max_iter": Integer(minimum=1),
-        "tol": NonNegative(),
-        "fit_intercept": Bool(),
-    }
-
-    def __init__(
-        self,
-        learning_rate: float = 0.01,
-        max_iter: int = 1000,
-        tol: float = 1e-4,
-        fit_intercept: bool = True,
-    ) -> None:
-        """Initialize gradient descent hyperparameters and fit-state.
-
-        Parameters
-        ----------
-        learning_rate : float, optional
-            Step size alpha for each gradient descent update.
-        max_iter : int, optional
-            Maximum number of gradient descent iterations.
-        tol : float, optional
-            Minimum absolute change in loss between consecutive iterations
-            required to continue optimizing.
-        fit_intercept : bool, optional
-            Whether to fit an intercept term b.
-        """
-        super().__init__()
-        self.learning_rate: float = learning_rate
-        self.max_iter: int = max_iter
-        self.tol: float = tol
-        self.fit_intercept: bool = fit_intercept
 
     def _fit(self, X: FeatureMatrix, y: RegressionTarget, /) -> None:
         """Run gradient descent until convergence or max_iter is reached.
@@ -228,49 +183,6 @@ class _LinearModelBase(Regressor):
         if self.fit_intercept:
             grad_intercept = (2 / X.shape[0]) * residuals.sum()
         return grad_coef, float(grad_intercept)
-
-    @abstractmethod
-    def _penalty_loss(self, coef: _FloatArray, /) -> float:
-        """Compute this model's regularization term for the loss.
-
-        Subclasses implement this to add their specific penalty (e.g.
-        an L2 term for Ridge, an L1 term for Lasso) computed from the
-        given ``coef``. Unregularized models (e.g. plain OLS) return 0.0.
-
-        Parameters
-        ----------
-        coef : FloatArray
-            Current coefficients of shape (n_features,).
-
-        Returns
-        -------
-        float
-            The penalty value added to the base mean squared error.
-        """
-
-    @abstractmethod
-    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
-        """Compute the gradient of this model's regularization term.
-
-        Subclasses implement this to add the derivative of their
-        penalty with respect to ``coef``. The result is added to
-        the base MSE gradient before the parameter update.
-        Unregularized models return 0.0, which broadcasts over the
-        coefficients. A subclass that always returns an array may declare
-        the narrower ``FloatArray``.
-
-        Parameters
-        ----------
-        coef : FloatArray
-            Current coefficients of shape (n_features,).
-
-        Returns
-        -------
-        FloatArray or float
-            Gradient of the penalty term with respect to ``coef``, of
-            shape (n_features,), or the scalar 0.0 for an unregularized
-            model.
-        """
 
     def _predict(self, X: FeatureMatrix, /) -> RegressionTarget:
         """Compute predictions as a linear combination of features.

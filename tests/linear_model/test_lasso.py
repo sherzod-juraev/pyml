@@ -7,6 +7,19 @@ from pyml.core.exceptions import InvalidParameterError
 from pyml.linear_model import Lasso, LinearRegression
 
 
+class TestInit:
+    def test_defaults(self):
+        params = Lasso().get_params()
+
+        assert params == {
+            "learning_rate": 0.01,
+            "max_iter": 1000,
+            "tol": 1e-4,
+            "fit_intercept": True,
+            "alpha": 1.0,
+        }
+
+
 class TestFit:
     def test_recovers_approximate_coefficients_with_low_alpha(self, linear_data):
         true_coef = np.array([3.0, -2.0])

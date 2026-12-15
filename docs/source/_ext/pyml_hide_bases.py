@@ -1,7 +1,7 @@
 """Sphinx extension: hide internal base classes from autodoc "Bases:" lines.
 
 Autodoc lists every direct base class of a documented class. For pyml that
-would expose implementation details (``_LinearModelBase``, ``BaseEstimator``)
+would expose implementation details (``_LinearRegressionBase``, ``BaseEstimator``)
 that users never need to see. This extension hooks into autodoc's
 ``autodoc-process-bases`` event and replaces each hidden base with its nearest
 visible ancestors: its own parents, and if one of them is hidden too, the
@@ -9,7 +9,7 @@ parents of that one, and so on.
 
 A base is hidden if either:
 
-* its name starts with an underscore (``_LinearModelBase``), or
+* its name starts with an underscore (``_LinearRegressionBase``), or
 * its name is listed in the ``pyml_hidden_bases`` config value in ``conf.py``
   (public-named classes that are internal details).
 

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ._linear_base import _LinearModelBase
+from ._linear_regression_base import _LinearRegressionBase
 
 if TYPE_CHECKING:
     from typing import Any
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     _FloatArray = npt.NDArray[np.floating[Any]]
 
 
-class LinearRegression(_LinearModelBase):
+class LinearRegression(_LinearRegressionBase):
     r"""Ordinary least squares linear regression, fit via gradient descent.
 
     Predicts a continuous target as a linear combination of features:
@@ -103,20 +103,7 @@ class LinearRegression(_LinearModelBase):
         tol: float = 1e-4,
         fit_intercept: bool = True,
     ) -> None:
-        """Initialize this regressor with the given gradient descent hyperparameters.
-
-        Parameters
-        ----------
-        learning_rate : float, optional
-            Step size alpha for each gradient descent update.
-        max_iter : int, optional
-            Maximum number of gradient descent iterations.
-        tol : float, optional
-            Minimum absolute change in loss between consecutive iterations
-            required to continue optimizing.
-        fit_intercept : bool, optional
-            Whether to fit an intercept term b.
-        """
+        """Store the gradient descent hyperparameters."""
         super().__init__(
             learning_rate=learning_rate, max_iter=max_iter, tol=tol, fit_intercept=fit_intercept
         )
@@ -136,7 +123,7 @@ class LinearRegression(_LinearModelBase):
         """
         return 0.0
 
-    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
+    def _penalty_gradient(self, coef: _FloatArray, /) -> float:
         """Return zero — ordinary least squares applies no penalty.
 
         Parameters

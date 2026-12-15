@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ._logistic_base import _LogisticRegressionBase
+from ._logistic_regression_base import _LogisticRegressionBase
 
 if TYPE_CHECKING:
     from typing import Any
@@ -104,20 +104,7 @@ class LogisticRegression(_LogisticRegressionBase):
         tol: float = 1e-4,
         fit_intercept: bool = True,
     ) -> None:
-        """Initialize this classifier with the given gradient descent hyperparameters.
-
-        Parameters
-        ----------
-        learning_rate : float, optional
-            Step size alpha for each gradient descent update.
-        max_iter : int, optional
-            Maximum number of gradient descent iterations.
-        tol : float, optional
-            Minimum absolute change in loss between consecutive iterations
-            required to continue optimizing.
-        fit_intercept : bool, optional
-            Whether to fit an intercept term b.
-        """
+        """Store the gradient descent hyperparameters."""
         super().__init__(
             learning_rate=learning_rate, max_iter=max_iter, tol=tol, fit_intercept=fit_intercept
         )
@@ -137,7 +124,7 @@ class LogisticRegression(_LogisticRegressionBase):
         """
         return 0.0
 
-    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
+    def _penalty_gradient(self, coef: _FloatArray, /) -> float:
         """Return zero — plain logistic regression applies no penalty.
 
         Parameters
