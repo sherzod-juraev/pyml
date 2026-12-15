@@ -7,6 +7,19 @@ from pyml.core.exceptions import InvalidParameterError
 from pyml.linear_model import LinearRegression, Ridge
 
 
+class TestInit:
+    def test_defaults(self):
+        params = Ridge().get_params()
+
+        assert params == {
+            "learning_rate": 0.01,
+            "max_iter": 1000,
+            "tol": 1e-4,
+            "fit_intercept": True,
+            "alpha": 1.0,
+        }
+
+
 class TestFit:
     @pytest.mark.parametrize("alpha", [0.5, 2.0])
     def test_matches_the_closed_form_solution(self, rng, alpha):

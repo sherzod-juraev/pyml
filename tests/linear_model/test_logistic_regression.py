@@ -25,6 +25,18 @@ PENALTIES = [
 ]
 
 
+class TestInit:
+    def test_defaults(self):
+        params = LogisticRegression().get_params()
+
+        assert params == {
+            "learning_rate": 0.01,
+            "max_iter": 1000,
+            "tol": 1e-4,
+            "fit_intercept": True,
+        }
+
+
 class TestFit:
     def test_separates_linearly_separable_classes(self, two_blobs):
         X, y = two_blobs()

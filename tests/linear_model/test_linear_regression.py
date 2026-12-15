@@ -7,6 +7,18 @@ from pyml.core.exceptions import InvalidParameterError
 from pyml.linear_model import LinearRegression
 
 
+class TestInit:
+    def test_defaults(self):
+        params = LinearRegression().get_params()
+
+        assert params == {
+            "learning_rate": 0.01,
+            "max_iter": 1000,
+            "tol": 1e-4,
+            "fit_intercept": True,
+        }
+
+
 class TestFit:
     def test_matches_the_least_squares_solution(self, rng):
         X = rng.uniform(-5, 5, size=(200, 2))

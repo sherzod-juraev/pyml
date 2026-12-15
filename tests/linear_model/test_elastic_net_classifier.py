@@ -7,6 +7,20 @@ from pyml.core.exceptions import InvalidParameterError
 from pyml.linear_model import ElasticNetClassifier, LassoClassifier, RidgeClassifier
 
 
+class TestInit:
+    def test_defaults(self):
+        params = ElasticNetClassifier().get_params()
+
+        assert params == {
+            "learning_rate": 0.01,
+            "max_iter": 1000,
+            "tol": 1e-4,
+            "fit_intercept": True,
+            "alpha": 1.0,
+            "l1_ratio": 0.5,
+        }
+
+
 class TestFit:
     def test_l1_ratio_one_behaves_like_lasso_classifier(self, two_blobs):
         X, y = two_blobs()
