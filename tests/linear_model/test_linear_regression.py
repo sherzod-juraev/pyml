@@ -55,6 +55,23 @@ class TestFit:
 
         assert 0 < model.n_iter_ <= 5000
 
+    def test_stops_as_soon_as_the_loss_change_is_within_tol(self, linear_data):
+        X, y = linear_data()
+
+        model = LinearRegression(tol=1e6, max_iter=100).fit(X, y)
+
+        # Birinchi iteratsiyada oldingi loss yo'q, shuning uchun eng erta to'xtash 2-iteratsiya.
+        assert model.n_iter_ == 2
+
+    def test_loss_change_equal_to_tol_counts_as_converged(self, rng):
+        X = rng.normal(size=(20, 2))
+        y = np.zeros(20)
+
+        model = LinearRegression(tol=0.0, max_iter=50).fit(X, y)
+
+        # Target nol bo'lsa loss har iteratsiyada aniq 0.0, o'zgarish tol ga teng bo'ladi.
+        assert model.n_iter_ == 2
+
     def test_raises_when_the_fit_diverges(self, linear_data):
         X, y = linear_data()
         model = LinearRegression(learning_rate=10.0, max_iter=5000)

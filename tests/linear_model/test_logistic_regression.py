@@ -79,6 +79,15 @@ class TestFit:
 
         assert model.n_iter_ == 3
 
+    def test_intercept_is_the_log_odds_when_the_features_carry_no_information(self):
+        X = np.zeros((40, 1))
+        y = np.repeat([1, 0], [30, 10])
+
+        model = LogisticRegression(learning_rate=0.5, max_iter=5000, tol=1e-12).fit(X, y)
+
+        # Xususiyatlar nol bo'lsa optimum faqat intercept: ln(0.75 / 0.25) = ln(3).
+        assert model.intercept_ == pytest.approx(np.log(3), abs=1e-3)
+
     def test_fit_intercept_false_keeps_intercept_at_zero(self, two_blobs):
         X, y = two_blobs(n_per_class=30)
 
