@@ -1,10 +1,10 @@
 """Abstract base class for gradient-descent-based linear regression models.
 
-Centralizes the shared fit loop (gradient descent with early
-stopping), the squared-error loss and the prediction logic for linear
-regression models. The hyperparameters and the penalty hooks come from
-``_LinearModelBase``, so regularized variants (Ridge, Lasso, ElasticNet)
-reuse the same optimization machinery.
+Holds the squared-error loss, its gradient, the output function and the
+prediction logic of the linear regression models. The hyperparameters, the
+fit loop and the penalty hooks come from ``_LinearModelBase``, so
+regularized variants (Ridge, Lasso, ElasticNet) reuse the same optimization
+machinery.
 """
 
 from __future__ import annotations
@@ -49,12 +49,9 @@ class _LinearRegressionBase(_LinearModelBase, Regressor):
     (``learning_rate``, ``max_iter``, ``tol`` and ``fit_intercept``) are
     described in ``_LinearModelBase``.
 
-    The fit loop works on local coefficients and an intercept, and the hooks
-    that compute the loss and the gradient receive the coefficients as an
-    argument, so no attribute that ends in an underscore is read while the
-    model is being fitted. ``coef_``, ``intercept_`` and ``n_iter_`` are stored
-    together when the loop is done, so a fit that raises leaves the previous
-    model as it was.
+    The fit loop is in ``_LinearModelBase``. It stores ``coef_``,
+    ``intercept_`` and ``n_iter_`` together when it is done, so a fit that
+    raises leaves the previous model as it was.
 
     Attributes
     ----------
@@ -77,11 +74,10 @@ class _LinearRegressionBase(_LinearModelBase, Regressor):
     """
 
     def _fit(self, X: FeatureMatrix, y: RegressionTarget, /) -> None:
-        """Run gradient descent until convergence or max_iter is reached.
+        """Fit the model by gradient descent on the squared error.
 
-        The coefficients and the intercept are local to the loop. They are
-        stored in ``coef_`` and ``intercept_`` only when the loop is done, so
-        a fit that fails keeps the previous model.
+        Runs the fit loop of ``_LinearModelBase`` on the continuous target,
+        with the linear combination of the features as the model output.
 
         Parameters
         ----------
@@ -93,35 +89,11 @@ class _LinearRegressionBase(_LinearModelBase, Regressor):
         Raises
         ------
         ValueError
-            If the loss becomes NaN or infinite, which means that the fit diverges, for
-            example because ``learning_rate`` is too large.
+            If the loss becomes NaN or infinite, which means that the fit
+            diverges, for example because ``learning_rate`` or, for a
+            penalized model, ``alpha`` is too large.
         """
-        coef = np.zeros(X.shape[1])
-        intercept = 0.0
-        J_old: float = np.inf
-        for i in range(self.max_iter):
-            y_pred = linear_output(X, coef, intercept)
-            residuals = y_pred - y
-            J_new = self._compute_loss(y, y_pred, coef)
-            if ~np.isfinite(J_new):
-                raise ValueError(
-                    "The loss became NaN, infinity or a value too large for"
-                    f" dtype('{y_pred.dtype.name}'), so the fit diverges. Try a smaller"
-                    " learning_rate or scale the features."
-                )
-            grad_coef, grad_intercept = self._compute_gradient(X, residuals, coef)
-            coef -= self.learning_rate * grad_coef
-            if self.fit_intercept:
-                intercept -= self.learning_rate * grad_intercept
-            if np.abs(J_new - J_old) <= self.tol:
-                n_iter = i + 1
-                break
-            J_old = J_new
-        else:
-            n_iter = self.max_iter
-        self.n_iter_ = n_iter
-        self.coef_ = coef
-        self.intercept_ = intercept
+        self._gradient_descent(X, y, linear_output)
 
     def _compute_loss(
         self,
