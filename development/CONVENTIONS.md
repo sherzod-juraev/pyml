@@ -7,7 +7,7 @@
   `__init__.pyi` stub (`as` re-export style).
 - `Regressor`, `Classifier`, `Transformer` and `Clusterer` each inherit `BaseEstimator`
   independently and declare their own abstract methods. Code shared by several models goes
-  into a private base or a mixin (`_LinearModelBase`, `_DecisionTreeBase`), and a base is
+  into a private base or a mixin (`_LinearRegressionBase`, `_DecisionTreeBase`), and a base is
   shared only when the algorithm really is shared.
 - A private base or mixin that defines `__init__` calls `super().__init__()` first. It comes
   before `Classifier`/`Regressor` in the MRO, so without the call `BaseEstimator.__init__`

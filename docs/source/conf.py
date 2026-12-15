@@ -390,7 +390,7 @@ latex_table_style = ["booktabs", "colorrows"]
 
 # --- Autodoc Base Filtering --- #
 # Base classes that pyml_hide_bases leaves out of the "Bases:" lines, see _ext/pyml_hide_bases.py.
-# The private bases (_LinearModelBase and the like) are hidden too.
+# The private bases (_LinearRegressionBase and the like) are hidden too.
 pyml_hidden_bases = {
     "BaseEstimator",
 }

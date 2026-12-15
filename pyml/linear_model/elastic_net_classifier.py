@@ -1,25 +1,10 @@
 """Elastic Net classifier (combined L1/L2-regularized logistic regression)."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-import numpy as np
-
-from ..core.validation.constraints import InRange, NonNegative
-from ._logistic_base import _LogisticRegressionBase
-
-if TYPE_CHECKING:
-    from typing import Any, ClassVar
-
-    import numpy.typing as npt
-
-    from ..core.validation.constraints import Constraint
-
-    _FloatArray = npt.NDArray[np.floating[Any]]
+from ._elastic_net_penalty_base import _ElasticNetPenaltyBase
+from ._logistic_regression_base import _LogisticRegressionBase
 
 
-class ElasticNetClassifier(_LogisticRegressionBase):
+class ElasticNetClassifier(_ElasticNetPenaltyBase, _LogisticRegressionBase):
     r"""Logistic regression with combined L1 and L2 regularization, fit via gradient descent.
 
     Predicts the probability of the positive class identically to
@@ -147,79 +132,3 @@ class ElasticNetClassifier(_LogisticRegressionBase):
         ax.set_title("ElasticNetClassifier decision boundary")
         ax.legend(loc="best")
     """
-
-    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
-        "alpha": NonNegative(finite=True),
-        "l1_ratio": InRange(low=0, high=1),
-    }
-
-    def __init__(
-        self,
-        learning_rate: float = 0.01,
-        max_iter: int = 1000,
-        tol: float = 1e-4,
-        fit_intercept: bool = True,
-        alpha: float = 1.0,
-        l1_ratio: float = 0.5,
-    ) -> None:
-        """Initialize this classifier with gradient descent and regularization hyperparameters.
-
-        Parameters
-        ----------
-        learning_rate : float, optional
-            Step size for each gradient descent update.
-        max_iter : int, optional
-            Maximum number of gradient descent iterations.
-        tol : float, optional
-            Minimum absolute change in loss between consecutive iterations
-            required to continue optimizing.
-        fit_intercept : bool, optional
-            Whether to fit an intercept term b.
-        alpha : float, optional
-            Overall regularization strength; must be non-negative.
-        l1_ratio : float, optional
-            Mixing parameter between L1 and L2 penalties, between 0 and 1.
-        """
-        super().__init__(
-            learning_rate=learning_rate, max_iter=max_iter, tol=tol, fit_intercept=fit_intercept
-        )
-        self.alpha: float = alpha
-        self.l1_ratio: float = l1_ratio
-
-    def _penalty_loss(self, coef: _FloatArray, /) -> float:
-        r"""Compute the combined L1/L2 penalty term.
-
-        Parameters
-        ----------
-        coef : FloatArray
-            Current coefficients of shape (n_features,).
-
-        Returns
-        -------
-        float
-            The value of alpha * (l1_ratio * sum(abs(``coef``)) +
-            (1 - l1_ratio) / 2 * sum(``coef`` ** 2)).
-        """
-        return float(
-            self.alpha
-            * (self.l1_ratio * np.abs(coef).sum() + ((1 - self.l1_ratio) / 2) * (coef**2).sum())
-        )
-
-    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray:
-        r"""Compute the subgradient of the combined L1/L2 penalty with respect to ``coef``.
-
-        Parameters
-        ----------
-        coef : FloatArray
-            Current coefficients of shape (n_features,).
-
-        Returns
-        -------
-        FloatArray
-            The value of alpha * (l1_ratio * sign(``coef``) +
-            (1 - l1_ratio) * ``coef``), of shape (n_features,). sign(0) is
-            taken as 0.
-        """
-        l1_term = self.alpha * (self.l1_ratio * np.sign(coef))
-        l2_term = self.alpha * ((1 - self.l1_ratio) * coef)
-        return l1_term + l2_term

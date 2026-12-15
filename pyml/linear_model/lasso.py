@@ -1,25 +1,10 @@
 """Lasso regression (L1-regularized linear regression)."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-import numpy as np
-
-from ..core.validation.constraints import NonNegative
-from ._linear_base import _LinearModelBase
-
-if TYPE_CHECKING:
-    from typing import Any, ClassVar
-
-    import numpy.typing as npt
-
-    from ..core.validation.constraints import Constraint
-
-    _FloatArray = npt.NDArray[np.floating[Any]]
+from ._l1_penalty_base import _L1PenaltyBase
+from ._linear_regression_base import _LinearRegressionBase
 
 
-class Lasso(_LinearModelBase):
+class Lasso(_L1PenaltyBase, _LinearRegressionBase):
     r"""Linear regression with L1 (lasso) regularization, fit via gradient descent.
 
     Predicts a continuous target as a linear combination of features,
@@ -133,67 +118,3 @@ class Lasso(_LinearModelBase):
         ax.set_title("Lasso vs. OLS fit")
         ax.legend(loc="best")
     """
-
-    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
-        "alpha": NonNegative(finite=True),
-    }
-
-    def __init__(
-        self,
-        learning_rate: float = 0.01,
-        max_iter: int = 1000,
-        tol: float = 1e-4,
-        fit_intercept: bool = True,
-        alpha: float = 1.0,
-    ) -> None:
-        """Initialize this regressor with gradient descent and regularization hyperparameters.
-
-        Parameters
-        ----------
-        learning_rate : float, optional
-            Step size for each gradient descent update.
-        max_iter : int, optional
-            Maximum number of gradient descent iterations.
-        tol : float, optional
-            Minimum absolute change in loss between consecutive iterations
-            required to continue optimizing.
-        fit_intercept : bool, optional
-            Whether to fit an intercept term b.
-        alpha : float, optional
-            Regularization strength; must be non-negative.
-        """
-        super().__init__(
-            learning_rate=learning_rate, max_iter=max_iter, tol=tol, fit_intercept=fit_intercept
-        )
-        self.alpha: float = alpha
-
-    def _penalty_loss(self, coef: _FloatArray, /) -> float:
-        """Compute the L1 penalty term, alpha times the sum of absolute coefficients.
-
-        Parameters
-        ----------
-        coef : FloatArray
-            Current coefficients of shape (n_features,).
-
-        Returns
-        -------
-        float
-            The value of alpha * sum(abs(``coef``)).
-        """
-        return float(self.alpha * np.abs(coef).sum())
-
-    def _penalty_gradient(self, coef: _FloatArray, /) -> _FloatArray | float:
-        """Compute the subgradient of the L1 penalty with respect to ``coef``.
-
-        Parameters
-        ----------
-        coef : FloatArray
-            Current coefficients of shape (n_features,).
-
-        Returns
-        -------
-        FloatArray
-            The value of alpha * sign(``coef``), of shape (n_features,).
-            sign(0) is taken as 0.
-        """
-        return self.alpha * np.sign(coef)
