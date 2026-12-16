@@ -158,11 +158,12 @@ def predict(self, X, /): ...
   (an invalid value is rejected on `fit`, before the data is checked, and a failed refit keeps
   the previous fit). A test fails when a public estimator is missing from the registry.
 - The `tests` and `tests-min` sessions measure the coverage of `pyml` with `pytest-cov`,
-  branches included, and fail below `fail_under` in `.coveragerc`. The output lists the lines
-  that no test reaches. The coverage is measured only when no arguments follow `--`, because a
-  single test cannot reach the threshold of the whole package. To measure it by hand, run
-  `uv run pytest --cov`. The coverage badge in `README.md` shows this threshold, not a measured
-  value, so change it together with `fail_under`.
+  branches included, and fail below `fail_under` in `[tool.coverage.report]` of
+  `pyproject.toml`. The output lists the lines that no test reaches. The coverage is measured
+  only when no arguments follow `--`, because a single test cannot reach the threshold of the
+  whole package. To measure it by hand, run `uv run pytest --cov`. The coverage badge in
+  `README.md` shows this threshold, not a measured value, so change it together with
+  `fail_under`.
 
 Where the tests for validation go:
 
