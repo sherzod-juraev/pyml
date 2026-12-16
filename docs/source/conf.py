@@ -160,8 +160,8 @@ typehints_defaults = "comma"
 # --- Source Code Links --- #
 # The [source] link of an API page points to the file on GitHub, at the lines of the class or the
 # function, and not to a copy of the code inside the site. Adapted from NumPy's
-# doc/source/conf.py (BSD 3-Clause). The URL of the repository is _REPOSITORY_URL, read from
-# pyproject.toml at the top of this file.
+# doc/source/conf.py (BSD 3-Clause, see THIRD_PARTY_NOTICES.md). The URL of the repository is
+# _REPOSITORY_URL, read from pyproject.toml at the top of this file.
 
 
 def _source_ref() -> str:
