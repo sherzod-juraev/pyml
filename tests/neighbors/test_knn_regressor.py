@@ -7,6 +7,13 @@ from pyml.core.exceptions import InvalidParameterError
 from pyml.neighbors import KNNRegressor
 
 
+class TestInit:
+    def test_defaults(self):
+        params = KNNRegressor().get_params()
+
+        assert params == {"n_neighbors": 5, "metric": "euclidean", "weights": "uniform"}
+
+
 class TestFit:
     def test_rejects_n_neighbors_exceeding_sample_count(self, rng):
         X = rng.uniform(0, 10, size=(5, 2))
@@ -14,6 +21,18 @@ class TestFit:
 
         with pytest.raises(InvalidParameterError):
             KNNRegressor(n_neighbors=10).fit(X, y)
+
+    def test_stores_copies_of_the_training_data(self, rng):
+        X = rng.uniform(0, 10, size=(20, 2))
+        y = rng.uniform(0, 10, size=20)
+        queries = X.copy()
+        model = KNNRegressor(n_neighbors=3).fit(X, y)
+        expected = model.predict(queries)
+
+        X += 100.0
+        y += 100.0
+
+        assert np.array_equal(model.predict(queries), expected)
 
 
 class TestValidateParams:
@@ -95,6 +114,18 @@ class TestPredict:
         model = KNNRegressor(n_neighbors=3).fit(X, y)
 
         assert model.score(X, y) > 0.95
+
+    @pytest.mark.parametrize(
+        ("metric", "expected"),
+        [("euclidean", 10.0), ("cityblock", 30.0), ("chebyshev", 20.0)],
+    )
+    def test_metric_decides_which_neighbor_is_nearest(self, metric, expected):
+        X = np.array([[2.4, 0.9], [2.0, 2.0], [3.2, 0.0]])
+        y = np.array([10.0, 20.0, 30.0])
+
+        model = KNNRegressor(n_neighbors=1, metric=metric).fit(X, y)
+
+        assert model.predict(np.array([[0.0, 0.0]]))[0] == expected
 
 
 class TestBlocking:

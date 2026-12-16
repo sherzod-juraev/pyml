@@ -7,6 +7,32 @@ from pyml.core.exceptions import InvalidParameterError, NoNeighborsError
 from pyml.neighbors import RadiusNeighborsRegressor
 
 
+class TestInit:
+    def test_defaults(self):
+        params = RadiusNeighborsRegressor().get_params()
+
+        assert params == {
+            "radius": 1.0,
+            "metric": "euclidean",
+            "weights": "uniform",
+            "outlier_label": None,
+        }
+
+
+class TestFit:
+    def test_stores_copies_of_the_training_data(self, rng):
+        X = rng.uniform(0, 10, size=(20, 2))
+        y = rng.uniform(0, 10, size=20)
+        queries = X.copy()
+        model = RadiusNeighborsRegressor(radius=1.0).fit(X, y)
+        expected = model.predict(queries)
+
+        X += 100.0
+        y += 100.0
+
+        assert np.array_equal(model.predict(queries), expected)
+
+
 class TestValidateParams:
     def test_error_message_names_the_parameter(self, rng):
         X = rng.uniform(0, 10, size=(10, 2))
@@ -110,6 +136,26 @@ class TestPredict:
         uniform_pred = uniform_model.predict(query)[0]
 
         assert weighted_pred > uniform_pred
+
+    @pytest.mark.parametrize(
+        ("metric", "radius", "expected"),
+        [("euclidean", 3.0, 7.0), ("cityblock", 3.0, -1.0), ("chebyshev", 2.5, 7.0)],
+    )
+    def test_metric_decides_whether_a_point_is_within_the_radius(self, metric, radius, expected):
+        X = np.array([[2.0, 2.0], [10.0, 10.0]])
+        y = np.array([7.0, 3.0])
+
+        model = RadiusNeighborsRegressor(radius=radius, metric=metric, outlier_label=-1.0).fit(X, y)
+
+        assert model.predict(np.array([[0.0, 0.0]]))[0] == expected
+
+    def test_point_exactly_at_the_radius_is_a_neighbor(self):
+        X = np.array([[3.0, 4.0], [10.0, 10.0]])
+        y = np.array([7.0, 3.0])
+
+        model = RadiusNeighborsRegressor(radius=5.0).fit(X, y)
+
+        assert model.predict(np.array([[0.0, 0.0]]))[0] == 7.0
 
 
 class TestBlocking:
