@@ -2,27 +2,28 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from scipy.spatial.distance import cdist
 
 from ..core.base import Regressor
-from ..core.exceptions import NoNeighborsError
-from ..core.options import DISTANCE_METRIC, NEIGHBORS_WEIGHTS
-from ..core.validation.constraints import Finite, OrNone, Positive
+from ..core.dtypes import RegressionTarget
+from ..core.validation.constraints import Finite, OrNone
+from ._radius_base import _RadiusBase
 
 if TYPE_CHECKING:
-    from typing import Any, ClassVar
+    from typing import ClassVar
 
-    from ..core.dtypes import FeatureMatrix, RegressionTarget
-    from ..core.options import DistanceMetric, NeighborsWeights
+    import numpy.typing as npt
+
+    from ..core.dtypes import FeatureMatrix
     from ..core.validation.constraints import Constraint
+
 
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
 
-class RadiusNeighborsRegressor(Regressor):
+class RadiusNeighborsRegressor(_RadiusBase[np.floating[Any], float], Regressor):
     r"""Radius Neighbors regression.
 
     Predicts a continuous target by finding all training samples within
@@ -60,10 +61,16 @@ class RadiusNeighborsRegressor(Regressor):
     Attributes
     ----------
     X_ : FeatureMatrix
-        Training feature matrix, stored as-is for use at prediction time.
+        Copy of the training feature matrix, used at prediction time.
     y_ : RegressionTarget
-        Training target values, stored as-is for use at prediction time.
+        Copy of the training target values, used at prediction time.
 
+
+    .. note::
+        With weights="distance", a training sample at distance zero from the
+        query point is handled by adding a small constant to every distance
+        before inverting it, so its weight is very large but finite rather
+        than a division-by-zero error.
 
     .. note::
         Because the number of neighbors per query point is not fixed,
@@ -103,51 +110,8 @@ class RadiusNeighborsRegressor(Regressor):
     """
 
     _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
-        "radius": Positive(finite=True),
-        "metric": DISTANCE_METRIC,
-        "weights": NEIGHBORS_WEIGHTS,
         "outlier_label": OrNone(Finite()),
     }
-
-    def __init__(
-        self,
-        radius: float = 1.0,
-        metric: DistanceMetric = "euclidean",
-        weights: NeighborsWeights = "uniform",
-        outlier_label: float | None = None,
-    ) -> None:
-        """Initialize this regressor with the given radius-search hyperparameters.
-
-        Parameters
-        ----------
-        radius : float, optional
-            Radius within which training samples are considered neighbors;
-            must be positive and finite.
-        metric : {"euclidean", "chebyshev", "cityblock"}, optional
-            Distance metric used to find neighbors.
-        weights : {"uniform", "distance"}, optional
-            How neighbors are weighted when averaging their targets.
-        outlier_label : float or None, optional
-            Value to assign when no neighbors are found within the radius.
-        """
-        super().__init__()
-        self.radius: float = radius
-        self.metric: DistanceMetric = metric
-        self.weights: NeighborsWeights = weights
-        self.outlier_label: float | None = outlier_label
-
-    def _fit(self, X: FeatureMatrix, y: RegressionTarget, /) -> None:
-        """Store the training data.
-
-        Parameters
-        ----------
-        X : FeatureMatrix
-            Training data of shape (n_samples, n_features).
-        y : RegressionTarget
-            Continuous target values of shape (n_samples,).
-        """
-        self.X_ = X.copy()
-        self.y_ = y.copy()
 
     def _predict(self, X: FeatureMatrix, /) -> RegressionTarget:
         """Predict targets by averaging training targets within the radius.
@@ -177,45 +141,26 @@ class RadiusNeighborsRegressor(Regressor):
             y_pred[start:stop] = self._predict_block(X[start:stop])
         return y_pred
 
-    def _predict_block(self, X: FeatureMatrix, /) -> RegressionTarget:
-        """Predict for one block of query points.
-
-        The distances from the whole block to every training sample are
-        computed at once, so the block has to be small enough for an
-        (n_block, n_train) matrix to fit in memory.
+    def _aggregate_point(
+        self,
+        values: RegressionTarget,
+        distances: npt.NDArray[np.floating[Any]],
+    ) -> np.floating[Any]:
+        """Average the targets of one point's neighbors, optionally weighted by distance.
 
         Parameters
         ----------
-        X : FeatureMatrix
-            Block of input data of shape (n_block, n_features).
+        values : RegressionTarget
+            Targets of the training samples within the radius.
+        distances : FloatArray
+            Distances from the query point to those training samples.
 
         Returns
         -------
-        RegressionTarget
-            Predictions of shape (n_block,).
-
-        Raises
-        ------
-        NoNeighborsError
-            If a query point has no training samples within the radius and
-            outlier_label is None.
+        float
+            Predicted value of the query point.
         """
-        dists = cdist(X, self.X_, metric=self.metric)
-        y_pred = np.empty(shape=X.shape[0], dtype=self.y_.dtype)
-        for i in range(X.shape[0]):
-            mask = dists[i] <= self.radius
-            if not np.any(mask):
-                if self.outlier_label is None:
-                    raise NoNeighborsError(
-                        "No neighbors found within the radius and outlier_label is None."
-                    )
-                y_pred[i] = self.outlier_label
-                continue
-            neighbor_targets = self.y_[mask]
-            if self.weights == "uniform":
-                y_pred[i] = np.mean(neighbor_targets)
-            else:
-                neighbor_dists = dists[i][mask]
-                weights = 1 / (neighbor_dists + 1e-10)
-                y_pred[i] = np.average(neighbor_targets, weights=weights)
-        return y_pred
+        if self.weights == "uniform":
+            return np.mean(values)
+        weights = 1 / (distances + 1e-10)
+        return np.average(values, weights=weights)
