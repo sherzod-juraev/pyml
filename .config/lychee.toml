@@ -1,5 +1,6 @@
 # Settings of lychee, which checks the links of the Markdown files (nox session `linkcheck-md`).
-# lychee reads this file from the current folder, so the session runs it from the repository root.
+# lychee does not read pyproject.toml, so the session passes this file with `--config` and runs
+# from the repository root.
 
 # Only the Markdown files: the nox session `linkcheck` checks the rendered documentation.
 extensions = ["md"]
