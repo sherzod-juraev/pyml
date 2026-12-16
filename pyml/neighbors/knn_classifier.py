@@ -2,33 +2,32 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from scipy.spatial.distance import cdist
 from scipy.stats import mode
 
 from ..core.base import Classifier
-from ..core.exceptions import InvalidParameterError
-from ..core.options import DISTANCE_METRIC, NEIGHBORS_WEIGHTS
-from ..core.validation.constraints import Integer
+from ..core.dtypes import ClassificationTarget
+from ._knn_base import _KNNBase
 
 if TYPE_CHECKING:
-    from typing import Any, ClassVar
+    import numpy.typing as npt
 
-    from ..core.dtypes import ClassificationTarget, FeatureMatrix
-    from ..core.options import DistanceMetric, NeighborsWeights
-    from ..core.validation.constraints import Constraint
+    from ..core.dtypes import FeatureMatrix
+
+    _FloatArray = npt.NDArray[np.floating[Any]]
+    _IntegerArray = npt.NDArray[np.integer[Any]]
 
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
 
-class KNNClassifier(Classifier):
+class KNNClassifier(_KNNBase[np.integer[Any]], Classifier):
     r"""K-Nearest Neighbors classification.
 
     Predicts a class label by finding the n_neighbors closest training
     samples (by the given distance metric) to each query point, and
-    taking a (optionally distance-weighted) majority vote among their
+    taking an (optionally distance-weighted) majority vote among their
     labels:
 
     .. math::
@@ -57,9 +56,9 @@ class KNNClassifier(Classifier):
     Attributes
     ----------
     X_ : FeatureMatrix
-        Training feature matrix, stored as-is for use at prediction time.
+        Copy of the training feature matrix, used at prediction time.
     y_ : ClassificationTarget
-        Training class labels, stored as-is for use at prediction time.
+        Copy of the training class labels, used at prediction time.
     classes_ : ClassificationTarget
         Sorted array of the unique class labels seen during fit.
 
@@ -109,36 +108,8 @@ class KNNClassifier(Classifier):
         ax.legend(loc="best")
     """
 
-    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
-        "n_neighbors": Integer(minimum=1),
-        "metric": DISTANCE_METRIC,
-        "weights": NEIGHBORS_WEIGHTS,
-    }
-
-    def __init__(
-        self,
-        n_neighbors: int = 5,
-        metric: DistanceMetric = "euclidean",
-        weights: NeighborsWeights = "uniform",
-    ) -> None:
-        """Initialize this classifier with the given neighbor-search hyperparameters.
-
-        Parameters
-        ----------
-        n_neighbors : int, optional
-            Number of nearest neighbors to use; must be at least 1.
-        metric : {"euclidean", "chebyshev", "cityblock"}, optional
-            Distance metric used to find neighbors.
-        weights : {"uniform", "distance"}, optional
-            How neighbors are weighted when voting.
-        """
-        super().__init__()
-        self.n_neighbors: int = n_neighbors
-        self.metric: DistanceMetric = metric
-        self.weights: NeighborsWeights = weights
-
     def _fit(self, X: FeatureMatrix, y: ClassificationTarget, /) -> None:
-        """Check n_neighbors against the sample count and store the training data.
+        """Check n_neighbors, store the training data and record the class labels.
 
         Parameters
         ----------
@@ -152,14 +123,41 @@ class KNNClassifier(Classifier):
         InvalidParameterError
             If n_neighbors exceeds the number of training samples.
         """
-        if self.n_neighbors > X.shape[0]:
-            raise InvalidParameterError(
-                f"n_neighbors={self.n_neighbors} cannot exceed the number of "
-                f"training samples ({X.shape[0]})."
-            )
-        self.X_ = X.copy()
-        self.y_ = y.copy()
+        super()._fit(X, y)
         self.classes_ = np.unique(y)
+
+    def _aggregate_block(
+        self,
+        dists: _FloatArray,
+        neighbor_ind: _IntegerArray,
+    ) -> ClassificationTarget:
+        """Take the (optionally distance-weighted) majority vote of each row's neighbors.
+
+        Parameters
+        ----------
+        dists : FloatArray
+            Distances from every query point to every training sample, of
+            shape (n_queries, n_samples).
+        neighbor_ind : IntegerArray
+            Indices of the n_neighbors nearest training samples of each query
+            point, of shape (n_queries, n_neighbors).
+
+        Returns
+        -------
+        ClassificationTarget
+            Predicted labels of shape (n_queries,).
+        """
+        if self.weights == "uniform":
+            result = mode(self.y_[neighbor_ind], axis=1, keepdims=False)
+            return np.asarray(result.mode)
+        neighbor_dist = np.take_along_axis(dists, neighbor_ind, axis=1)
+        neighbor_labels = self.y_[neighbor_ind]
+        weights = 1 / (neighbor_dist + 1e-10)
+        class_scores = np.empty((neighbor_ind.shape[0], len(self.classes_)))
+        for index, label in enumerate(self.classes_):
+            class_scores[:, index] = np.sum(weights * (neighbor_labels == label), axis=1)
+        predicted_idx = np.argmax(class_scores, axis=1)
+        return self.classes_[predicted_idx]
 
     def _predict(self, X: FeatureMatrix, /) -> ClassificationTarget:
         """Predict labels by a majority vote among the n_neighbors nearest training labels.
@@ -182,36 +180,3 @@ class KNNClassifier(Classifier):
             stop = start + block_size
             y_pred[start:stop] = self._predict_block(X[start:stop])
         return y_pred
-
-    def _predict_block(self, X: FeatureMatrix, /) -> ClassificationTarget:
-        """Predict labels for one block of query points.
-
-        The distances from the whole block to every training sample are
-        computed at once, so the block has to be small enough for an
-        (n_block, n_train) matrix to fit in memory.
-
-        Parameters
-        ----------
-        X : FeatureMatrix
-            Block of input data of shape (n_block, n_features).
-
-        Returns
-        -------
-        ClassificationTarget
-            Predicted labels of shape (n_block,).
-        """
-        dists = cdist(X, self.X_, metric=self.metric)
-        neighbor_ind = np.argpartition(dists, kth=self.n_neighbors - 1, axis=1)[
-            :, : self.n_neighbors
-        ]
-        if self.weights == "uniform":
-            result = mode(self.y_[neighbor_ind], axis=1, keepdims=False)
-            return np.asarray(result.mode)
-        neighbor_dist = np.take_along_axis(dists, neighbor_ind, axis=1)
-        neighbor_labels = self.y_[neighbor_ind]
-        weights = 1 / (neighbor_dist + 1e-10)
-        class_scores = np.empty((X.shape[0], len(self.classes_)))
-        for index, label in enumerate(self.classes_):
-            class_scores[:, index] = np.sum(weights * (neighbor_labels == label), axis=1)
-        predicted_idx = np.argmax(class_scores, axis=1)
-        return self.classes_[predicted_idx]

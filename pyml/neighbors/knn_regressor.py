@@ -2,27 +2,25 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from scipy.spatial.distance import cdist
 
 from ..core.base import Regressor
-from ..core.exceptions import InvalidParameterError
-from ..core.options import DISTANCE_METRIC, NEIGHBORS_WEIGHTS
-from ..core.validation.constraints import Integer
+from ..core.dtypes import RegressionTarget
+from ._knn_base import _KNNBase
 
 if TYPE_CHECKING:
-    from typing import Any, ClassVar
+    import numpy.typing as npt
 
-    from ..core.dtypes import FeatureMatrix, RegressionTarget
-    from ..core.options import DistanceMetric, NeighborsWeights
-    from ..core.validation.constraints import Constraint
+    from ..core.dtypes import FeatureMatrix
 
+    _FloatArray = npt.NDArray[np.floating[Any]]
+    _IntegerArray = npt.NDArray[np.integer[Any]]
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
 
-class KNNRegressor(Regressor):
+class KNNRegressor(_KNNBase[np.floating[Any]], Regressor):
     r"""K-Nearest Neighbors regression.
 
     Predicts a continuous target by finding the n_neighbors closest
@@ -55,9 +53,9 @@ class KNNRegressor(Regressor):
     Attributes
     ----------
     X_ : FeatureMatrix
-        Training feature matrix, stored as-is for use at prediction time.
+        Copy of the training feature matrix, used at prediction time.
     y_ : RegressionTarget
-        Training target values, stored as-is for use at prediction time.
+        Copy of the training target values, used at prediction time.
 
 
     .. note::
@@ -96,57 +94,6 @@ class KNNRegressor(Regressor):
         ax.legend(loc="best")
     """
 
-    _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
-        "n_neighbors": Integer(minimum=1),
-        "metric": DISTANCE_METRIC,
-        "weights": NEIGHBORS_WEIGHTS,
-    }
-
-    def __init__(
-        self,
-        n_neighbors: int = 5,
-        metric: DistanceMetric = "euclidean",
-        weights: NeighborsWeights = "uniform",
-    ) -> None:
-        """Initialize this regressor with the given neighbor-search hyperparameters.
-
-        Parameters
-        ----------
-        n_neighbors : int, optional
-            Number of nearest neighbors to use; must be at least 1.
-        metric : {"euclidean", "chebyshev", "cityblock"}, optional
-            Distance metric used to find neighbors.
-        weights : {"uniform", "distance"}, optional
-            How neighbors are weighted when averaging their targets.
-        """
-        super().__init__()
-        self.n_neighbors: int = n_neighbors
-        self.metric: DistanceMetric = metric
-        self.weights: NeighborsWeights = weights
-
-    def _fit(self, X: FeatureMatrix, y: RegressionTarget, /) -> None:
-        """Check n_neighbors against the sample count and store the training data.
-
-        Parameters
-        ----------
-        X : FeatureMatrix
-            Training data of shape (n_samples, n_features).
-        y : RegressionTarget
-            Continuous target values of shape (n_samples,).
-
-        Raises
-        ------
-        InvalidParameterError
-            If n_neighbors exceeds the number of training samples.
-        """
-        if self.n_neighbors > X.shape[0]:
-            raise InvalidParameterError(
-                f"n_neighbors={self.n_neighbors} cannot exceed the number of "
-                f"training samples ({X.shape[0]})."
-            )
-        self.X_ = X.copy()
-        self.y_ = y.copy()
-
     def _predict(self, X: FeatureMatrix, /) -> RegressionTarget:
         """Predict targets by averaging the n_neighbors nearest training targets.
 
@@ -169,27 +116,27 @@ class KNNRegressor(Regressor):
         ]
         return np.concatenate(blocks) if blocks else np.empty(0, dtype=self.y_.dtype)
 
-    def _predict_block(self, X: FeatureMatrix, /) -> RegressionTarget:
-        """Predict targets for one block of query points.
-
-        The distances from the whole block to every training sample are
-        computed at once, so the block has to be small enough for an
-        (n_block, n_train) matrix to fit in memory.
+    def _aggregate_block(
+        self,
+        dists: _FloatArray,
+        neighbor_ind: _IntegerArray,
+    ) -> RegressionTarget:
+        """Average the targets of each row's neighbors, optionally weighted by distance.
 
         Parameters
         ----------
-        X : FeatureMatrix
-            Block of input data of shape (n_block, n_features).
+        dists : FloatArray
+            Distances from every query point to every training sample, of
+            shape (n_queries, n_samples).
+        neighbor_ind : IntegerArray
+            Indices of the n_neighbors nearest training samples of each query
+            point, of shape (n_queries, n_neighbors).
 
         Returns
         -------
         RegressionTarget
-            Predicted continuous values of shape (n_block,).
+            Predicted values of shape (n_queries,).
         """
-        dists = cdist(X, self.X_, metric=self.metric)
-        neighbor_ind = np.argpartition(dists, kth=self.n_neighbors - 1, axis=1)[
-            :, : self.n_neighbors
-        ]
         if self.weights == "uniform":
             return np.mean(self.y_[neighbor_ind], axis=1)
         neighbor_dist = np.take_along_axis(dists, neighbor_ind, axis=1)
