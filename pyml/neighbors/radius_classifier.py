@@ -2,33 +2,33 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from scipy.spatial.distance import cdist
 from scipy.stats import mode
 
 from ..core.base import Classifier
-from ..core.exceptions import NoNeighborsError
-from ..core.options import DISTANCE_METRIC, NEIGHBORS_WEIGHTS
-from ..core.validation.constraints import Integer, OrNone, Positive
+from ..core.dtypes import ClassificationTarget
+from ..core.validation.constraints import Integer, OrNone
+from ._radius_base import _RadiusBase
 
 if TYPE_CHECKING:
-    from typing import Any, ClassVar
+    from typing import ClassVar
 
-    from ..core.dtypes import ClassificationTarget, FeatureMatrix
-    from ..core.options import DistanceMetric, NeighborsWeights
+    import numpy.typing as npt
+
+    from ..core.dtypes import FeatureMatrix
     from ..core.validation.constraints import Constraint
 
 
 _MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
 
-class RadiusNeighborsClassifier(Classifier):
+class RadiusNeighborsClassifier(_RadiusBase[np.integer[Any], int], Classifier):
     r"""Radius Neighbors classification.
 
     Predicts a class label by finding all training samples within a
-    fixed radius of each query point, and taking a (optionally
+    fixed radius of each query point, and taking an (optionally
     distance-weighted) majority vote among their labels:
 
     .. math::
@@ -62,10 +62,16 @@ class RadiusNeighborsClassifier(Classifier):
     Attributes
     ----------
     X_ : FeatureMatrix
-        Training feature matrix, stored as-is for use at prediction time.
+        Copy of the training feature matrix, used at prediction time.
     y_ : ClassificationTarget
-        Training class labels, stored as-is for use at prediction time.
+        Copy of the training class labels, used at prediction time.
 
+
+    .. note::
+        With weights="distance", a training sample at distance zero from the
+        query point is handled by adding a small constant to every distance
+        before inverting it, so its weight is very large but finite rather
+        than a division-by-zero error.
 
     .. note::
         Because the number of neighbors per query point is not fixed,
@@ -115,51 +121,8 @@ class RadiusNeighborsClassifier(Classifier):
     """
 
     _param_constraints: ClassVar[dict[str, Constraint[Any]]] = {
-        "radius": Positive(finite=True),
-        "metric": DISTANCE_METRIC,
-        "weights": NEIGHBORS_WEIGHTS,
         "outlier_label": OrNone(Integer()),
     }
-
-    def __init__(
-        self,
-        radius: float = 1.0,
-        metric: DistanceMetric = "euclidean",
-        weights: NeighborsWeights = "uniform",
-        outlier_label: int | None = None,
-    ) -> None:
-        """Initialize this classifier with the given radius-search hyperparameters.
-
-        Parameters
-        ----------
-        radius : float, optional
-            Radius within which training samples are considered neighbors;
-            must be positive and finite.
-        metric : {"euclidean", "chebyshev", "cityblock"}, optional
-            Distance metric used to find neighbors.
-        weights : {"uniform", "distance"}, optional
-            How neighbors are weighted when voting.
-        outlier_label : int or None, optional
-            Label to assign when no neighbors are found within the radius.
-        """
-        super().__init__()
-        self.radius: float = radius
-        self.metric: DistanceMetric = metric
-        self.weights: NeighborsWeights = weights
-        self.outlier_label: int | None = outlier_label
-
-    def _fit(self, X: FeatureMatrix, y: ClassificationTarget, /) -> None:
-        """Store the training data.
-
-        Parameters
-        ----------
-        X : FeatureMatrix
-            Training data of shape (n_samples, n_features).
-        y : ClassificationTarget
-            Class labels of shape (n_samples,).
-        """
-        self.X_ = X.copy()
-        self.y_ = y.copy()
 
     def _predict(self, X: FeatureMatrix, /) -> ClassificationTarget:
         """Predict labels by a majority vote among training labels within the radius.
@@ -189,47 +152,28 @@ class RadiusNeighborsClassifier(Classifier):
             y_pred[start:stop] = self._predict_block(X[start:stop])
         return y_pred
 
-    def _predict_block(self, X: FeatureMatrix, /) -> ClassificationTarget:
-        """Predict for one block of query points.
-
-        The distances from the whole block to every training sample are
-        computed at once, so the block has to be small enough for an
-        (n_block, n_train) matrix to fit in memory.
+    def _aggregate_point(
+        self,
+        values: ClassificationTarget,
+        distances: npt.NDArray[np.floating[Any]],
+    ) -> Any:
+        """Take the (optionally distance-weighted) majority vote of one point's neighbors.
 
         Parameters
         ----------
-        X : FeatureMatrix
-            Block of input data of shape (n_block, n_features).
+        values : ClassificationTarget
+            Labels of the training samples within the radius.
+        distances : FloatArray
+            Distances from the query point to those training samples.
 
         Returns
         -------
-        ClassificationTarget
-            Predictions of shape (n_block,).
-
-        Raises
-        ------
-        NoNeighborsError
-            If a query point has no training samples within the radius and
-            outlier_label is None.
+        int
+            Predicted label of the query point.
         """
-        dists = cdist(X, self.X_, metric=self.metric)
-        y_pred = np.empty(X.shape[0], dtype=self.y_.dtype)
-        for i in range(X.shape[0]):
-            mask = dists[i] <= self.radius
-            if not np.any(mask):
-                if self.outlier_label is None:
-                    raise NoNeighborsError(
-                        "No neighbors found within the radius and outlier_label is None."
-                    )
-                y_pred[i] = self.outlier_label
-                continue
-            neighbor_labels = self.y_[mask]
-            if self.weights == "uniform":
-                y_pred[i] = mode(neighbor_labels, keepdims=False).mode
-            else:
-                neighbor_dists = dists[i][mask]
-                weights = 1 / (neighbor_dists + 1e-10)
-                uniq_labels, inverse = np.unique(neighbor_labels, return_inverse=True)
-                votes = np.bincount(inverse, weights=weights)
-                y_pred[i] = uniq_labels[np.argmax(votes)]
-        return y_pred
+        if self.weights == "uniform":
+            return mode(values, keepdims=False).mode
+        weights = 1 / (distances + 1e-10)
+        uniq_labels, inverse = np.unique(values, return_inverse=True)
+        votes = np.bincount(inverse, weights=weights)
+        return uniq_labels[np.argmax(votes)]
