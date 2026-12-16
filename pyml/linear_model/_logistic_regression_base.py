@@ -1,11 +1,10 @@
 """Abstract base class for gradient-descent-based logistic regression models.
 
-Centralizes the shared fit loop (gradient descent with early
-stopping), sigmoid-based prediction, and binary cross-entropy loss
-for logistic regression models. The hyperparameters and the penalty hooks
-come from ``_LinearModelBase``, so regularized variants (RidgeClassifier,
-LassoClassifier, ElasticNetClassifier) reuse the same optimization
-machinery.
+Holds the binary cross-entropy loss, its gradient, the sigmoid output and
+the prediction logic of the logistic regression models. The hyperparameters,
+the fit loop and the penalty hooks come from ``_LinearModelBase``, so
+regularized variants (RidgeClassifier, LassoClassifier, ElasticNetClassifier)
+reuse the same optimization machinery.
 """
 
 from __future__ import annotations
@@ -79,12 +78,10 @@ class _LogisticRegressionBase(_LinearModelBase, Classifier):
     (``learning_rate``, ``max_iter``, ``tol`` and ``fit_intercept``) are
     described in ``_LinearModelBase``.
 
-    The fit loop works on local coefficients and an intercept, and the hooks
-    that compute the loss and the gradient receive the coefficients as an
-    argument, so no attribute that ends in an underscore is read while the
-    model is being fitted. ``classes_``, ``coef_``, ``intercept_`` and
-    ``n_iter_`` are stored together when the loop is done, so a fit that
-    raises leaves the previous model as it was.
+    The fit loop is in ``_LinearModelBase``. ``fit`` stores ``classes_``
+    after the loop has stored ``coef_``, ``intercept_`` and ``n_iter_``, and
+    it stores nothing when it raises, so a fit that fails leaves the previous
+    model as it was.
 
     Attributes
     ----------
@@ -109,12 +106,12 @@ class _LogisticRegressionBase(_LinearModelBase, Classifier):
     """
 
     def _fit(self, X: FeatureMatrix, y: ClassificationTarget, /) -> None:
-        """Run gradient descent until convergence or max_iter is reached.
+        """Fit the model by gradient descent on the cross-entropy.
 
-        The classes, the coefficients, the intercept and the iteration count
-        are local to the method. They are stored in ``classes_``, ``coef_``,
-        ``intercept_`` and ``n_iter_`` only when the loop is done, so a fit
-        that fails keeps the previous model.
+        Encodes the larger of the two classes as 1 and the smaller as 0, runs
+        the fit loop of ``_LinearModelBase`` on the encoded labels, with the
+        probability of the positive class as the model output, and then
+        stores ``classes_``.
 
         Parameters
         ----------
@@ -127,9 +124,10 @@ class _LogisticRegressionBase(_LinearModelBase, Classifier):
         Raises
         ------
         ValueError
-            If y does not contain exactly two distinct classes, or if the loss becomes
-            NaN or infinite, which means that the fit diverges, for example because
-            ``learning_rate`` or ``alpha`` is too large.
+            If y does not contain exactly two distinct classes, or if the loss
+            becomes NaN or infinite, which means that the fit diverges, for
+            example because ``learning_rate`` or, for a penalized model,
+            ``alpha`` is too large.
         """
         classes = np.unique(y)
         if classes.shape[0] != 2:
@@ -138,33 +136,8 @@ class _LogisticRegressionBase(_LinearModelBase, Classifier):
                 f"classes in y, but found {classes.shape[0]}."
             )
         y_enc = (y == classes[1]).astype(float)
-        coef = np.zeros(X.shape[1])
-        intercept = 0.0
-        J_old: float = np.inf
-        for i in range(self.max_iter):
-            y_pred = positive_probability(X, coef, intercept)
-            residuals = y_pred - y_enc
-            J_new = self._compute_loss(y_enc, y_pred, coef)
-            if ~np.isfinite(J_new):
-                raise ValueError(
-                    "The loss became NaN, infinity or a value too large for"
-                    f" dtype('{y_pred.dtype.name}'), so the fit diverges. Try a smaller"
-                    " learning_rate or alpha, or scale the features."
-                )
-            grad_coef, grad_intercept = self._compute_gradient(X, residuals, coef)
-            coef -= self.learning_rate * grad_coef
-            if self.fit_intercept:
-                intercept -= self.learning_rate * grad_intercept
-            if np.abs(J_new - J_old) <= self.tol:
-                n_iter = i + 1
-                break
-            J_old = J_new
-        else:
-            n_iter = self.max_iter
-        self.n_iter_ = n_iter
+        self._gradient_descent(X, y_enc, positive_probability)
         self.classes_ = classes
-        self.coef_ = coef
-        self.intercept_ = intercept
 
     def _compute_loss(
         self, y_true: _FloatArray, y_pred: _FloatArray, coef: _FloatArray, /
@@ -281,8 +254,8 @@ class _LogisticRegressionBase(_LinearModelBase, Classifier):
 
         Uses the fitted ``coef_`` and ``intercept_``, through
         ``positive_probability``. Does no input validation: it is called by
-        ``predict_proba`` and ``_predict`` after the checks. ``_fit`` calls
-        ``positive_probability`` itself with its local coefficients.
+        ``predict_proba`` and ``_predict`` after the checks. The fit loop
+        calls the same function with its local coefficients.
 
         .. math::
             \hat{p} = \sigma(Xw + b) = \frac{1}{1 + e^{-(Xw + b)}}
