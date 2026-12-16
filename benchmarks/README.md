@@ -80,14 +80,16 @@ optimized since, so the current code no longer shows them.
 
 `asv` (airspeed velocity) builds `pyml` of any revision in its own virtual environment, runs the
 suite of `benchmarks/asv/` against it and prints two revisions side by side. It is configured by
-`asv.conf.json` in the repository root. Profile first to find *where* the time goes, then use
-`asv` to show *how much* a change affected it.
+`.config/asv.conf.json`. `asv` looks for `asv.conf.json` in the current folder, so every command
+below passes the file with `--config .config/asv.conf.json`, and `asv` runs in `.config/` while it
+works, which is why the paths in the file start with `..`. Profile first to find *where* the time
+goes, then use `asv` to show *how much* a change affected it.
 
 ### Setup
 
 ```bash
 uv sync --group dev-bench
-asv machine --yes
+asv machine --yes --config .config/asv.conf.json
 ```
 
 `asv machine --yes` runs once per computer. It stores the name and the hardware of this machine
@@ -97,9 +99,9 @@ because the configuration uses `uv` to create the environments.
 ### Compare two releases
 
 ```bash
-asv run "v0.5.1^!"
-asv run "v0.5.2^!"
-asv compare v0.5.1 v0.5.2
+asv run "v0.5.1^!" --config .config/asv.conf.json
+asv run "v0.5.2^!" --config .config/asv.conf.json
+asv compare v0.5.1 v0.5.2 --config .config/asv.conf.json
 ```
 
 - `<revision>^!` means "this commit only". Without it, `asv run v0.5.2` would measure every
@@ -133,11 +135,14 @@ asv compare v0.5.1 v0.5.2
 still being written, run the suite in the current environment instead:
 
 ```bash
-asv run --python=same --bench LogisticFamilyFit   # new code (the working tree)
-git stash push -- pyml/linear_model               # old code; benchmarks/ stays
-asv run --python=same --bench LogisticFamilyFit
+# New code (the working tree).
+asv run --python=same --bench LogisticFamilyFit --config .config/asv.conf.json
+# Old code; benchmarks/ stays.
+git stash push -- pyml/linear_model
+asv run --python=same --bench LogisticFamilyFit --config .config/asv.conf.json
 git stash pop
-asv run --python=same --bench LogisticFamilyFit   # new code again
+# New code again.
+asv run --python=same --bench LogisticFamilyFit --config .config/asv.conf.json
 ```
 
 - `--python=same` uses the Python that is running `asv` and the `pyml` installed in it. `uv sync`
@@ -152,14 +157,14 @@ asv run --python=same --bench LogisticFamilyFit   # new code again
 ### Look at the history in a graph
 
 ```bash
-asv publish
-asv preview
+asv publish --config .config/asv.conf.json
+asv preview --config .config/asv.conf.json
 ```
 
 `asv publish` collects the stored results into `.asv/html/`, and `asv preview` serves it at
 `http://127.0.0.1:8080` (`--port` changes the port). `asv publish` plots only the commits that
-are in the `branches` of `asv.conf.json` (`main`) or have a tag. For a commit on another branch,
-add the branch to `branches` for the time of the work, and do not commit that change.
+are in the `branches` of `.config/asv.conf.json` (`main`) or have a tag. For a commit on another
+branch, add the branch to `branches` for the time of the work, and do not commit that change.
 
 ### Check that the results stay identical
 
@@ -207,7 +212,8 @@ folders of `pyml/` (`linear_model`, `tree`, ...).
 - **Write the benchmark before the optimization** and measure the baseline on the old code.
 - Use only the public API of `pyml` that exists in the revisions you want to compare. `asv`
   reports a benchmark that raises as failed for that revision.
-- `asv check` imports the suite and reports the errors without running it.
+- `asv check --config .config/asv.conf.json` imports the suite and reports the errors without
+  running it.
 
 > [!IMPORTANT]
 > Do not rename a benchmark or change its parameters. Results are stored under the name and the
@@ -218,7 +224,7 @@ folders of `pyml/` (`linear_model`, `tree`, ...).
 
 - `benchmarks/results/` holds the reports of `run.py profile`. It is ignored by git.
 - `.asv/` in the repository root holds the environments, results and HTML report of `asv` (see
-  `asv.conf.json`). It is ignored by git.
+  `.config/asv.conf.json`). It is ignored by git.
 - No measured numbers are committed.
 - A file in this folder must not have the name of a standard library module (`profile.py`,
   `random.py`, ...). Running `run.py` puts this folder first on `sys.path`, so such a file

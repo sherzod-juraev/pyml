@@ -1,12 +1,13 @@
 {
-    // asv reads this file from the folder it is run in. Comments with // are allowed.
+    // asv reads this file with "--config .config/asv.conf.json" and then changes to this folder,
+    // so every path below is relative to .config/. Comments with // are allowed.
     "version": 1,
     "project": "pyml",
     "project_url": "https://github.com/sherzod-juraev/pyml",
 
     // Where the versions come from: this repository, and the branch "asv run" follows
     // when it is given a branch name instead of a revision.
-    "repo": ".",
+    "repo": "..",
     "branches": ["main"],
 
     // One virtual environment per revision, created by uv.
@@ -24,10 +25,10 @@
     },
 
     // The suite is read from the working tree, so revisions without it can still be measured.
-    "benchmark_dir": "benchmarks/asv",
+    "benchmark_dir": "../benchmarks/asv",
 
     // Everything asv writes. The folder is ignored by git.
-    "env_dir": ".asv/env",
-    "results_dir": ".asv/results",
-    "html_dir": ".asv/html"
+    "env_dir": "../.asv/env",
+    "results_dir": "../.asv/results",
+    "html_dir": "../.asv/html"
 }

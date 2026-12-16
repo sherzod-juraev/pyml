@@ -56,9 +56,9 @@ def sync(session: nox.Session, *flags: str) -> None:
 def _pytest(session: nox.Session) -> None:
     """Run pytest and check the coverage of the package.
 
-    The coverage is measured, with the settings of ``.coveragerc``, only when no arguments
-    follow ``--``. A single test or a selection of tests cannot reach the threshold of the
-    whole package, so with arguments the session runs plain pytest.
+    The coverage is measured, with the settings of ``[tool.coverage]`` in ``pyproject.toml``,
+    only when no arguments follow ``--``. A single test or a selection of tests cannot reach the
+    threshold of the whole package, so with arguments the session runs plain pytest.
 
     Parameters
     ----------
@@ -222,11 +222,12 @@ def linkcheck(session: nox.Session) -> None:
 def linkcheck_md(session: nox.Session) -> None:
     """Check that every link in the Markdown files is valid (needs the network, so it is slow).
 
-    lychee reads its settings from ``lychee.toml``. Set the ``GITHUB_TOKEN`` environment variable
-    so that the links to GitHub are not rate limited.
+    lychee reads its settings from ``.config/lychee.toml``, which the session passes with
+    ``--config``. Set the ``GITHUB_TOKEN`` environment variable so that the links to GitHub are
+    not rate limited.
     """
     sync(session, "--only-group", "docs-links")
-    session.run("lychee", "--no-progress", ".")
+    session.run("lychee", "--config", ".config/lychee.toml", "--no-progress", ".")
 
 
 @nox.session(python=DEFAULT_PYTHON)
