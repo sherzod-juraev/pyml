@@ -3,8 +3,8 @@
 > [!NOTE]
 > pyml is a personal project, and contributions are not actively sought at this time.
 
-The project is open source under the [MIT License](LICENSE), so it may be forked, modified and
-developed independently.
+The project is open source under the [BSD 3-Clause License](LICENSE), so it may be forked,
+modified and developed independently.
 
 Everyone who takes part in the issues and pull requests of this repository is expected to
 follow the [Code of Conduct](CODE_OF_CONDUCT.md). A security problem is reported privately, as

@@ -17,7 +17,7 @@ authors = [
     {name = "Sherzod Juraev", email = "juraevsherzod9943@gmail.com"},
 ]
 readme = "README.md"
-license = "MIT"
+license = "BSD-3-Clause"
 keywords = [
     "education",
     "from-scratch",

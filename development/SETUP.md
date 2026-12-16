@@ -38,7 +38,7 @@ pyml/
 ├── CODE_OF_CONDUCT.md          # Code of conduct (Contributor Covenant 3.0)
 ├── CONTRIBUTING.md             # Entry point for contributors
 ├── doc8.ini                    # doc8 settings
-├── LICENSE                     # MIT License
+├── LICENSE                     # BSD 3-Clause License
 ├── lychee.toml                 # lychee settings (link check of the Markdown files)
 ├── mypy.ini                    # mypy settings
 ├── noxfile.py                  # Nox sessions
