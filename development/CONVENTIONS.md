@@ -180,3 +180,18 @@ Where the tests for validation go:
 | The table of a family base class                          | `tests/core/base/test_<family>.py`                  |
 
 Do not repeat in `TestValidateParams` what the registry already proves.
+
+## Third-party code
+
+Code that is copied or adapted from another project is recorded and credited:
+
+- Add a section for the project to `THIRD_PARTY_NOTICES.md`, with the sub-headings "What is
+  adapted", "Why" and "What was changed". Say whether the code was taken as it is or changed, and
+  what was changed.
+- Add the license text to `third-party-licenses/` before the code is merged, as `<project>.txt` in
+  lowercase. The file holds the copyright notice and the license text exactly as the project
+  publishes them, taken from its repository, and nothing else.
+- Put a comment above the code that names the origin and points to `THIRD_PARTY_NOTICES.md`, as
+  `linkcode_resolve` in `docs/source/conf.py` does.
+- Code that only calls a library, and an algorithm or a formula that is written independently,
+  need no entry.
