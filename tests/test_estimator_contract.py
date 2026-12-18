@@ -323,6 +323,15 @@ class TestParamsContract:
         assert model.set_params(**params).get_params() == params
 
     @pytest.mark.parametrize("entry", ENTRIES, ids=ids(list(ENTRIES)))
+    def test_repr_rebuilds_an_estimator_with_the_same_params(self, entry):
+        model = entry.build()
+
+        clone = eval(repr(model), {entry.name: entry.cls})
+
+        assert type(clone) is entry.cls
+        assert clone.get_params() == model.get_params()
+
+    @pytest.mark.parametrize("entry", ENTRIES, ids=ids(list(ENTRIES)))
     def test_new_estimator_is_not_fitted(self, entry):
         assert entry.build().is_fitted_ is False
 
