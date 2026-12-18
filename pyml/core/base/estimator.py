@@ -23,6 +23,36 @@ if TYPE_CHECKING:
     from ..validation.constraints import Constraint
 
 
+def _is_default(value: object, default: object) -> bool:
+    """Tell whether a parameter value is the default of its constructor.
+
+    The two values must have the same type, so ``1`` is not the default
+    ``1.0`` and ``True`` is not the default ``1``. A value whose comparison
+    has no single truth value, such as an array, counts as the default only
+    when it is the very same object.
+
+    Parameters
+    ----------
+    value : object
+        The current value of the parameter.
+    default : object
+        The default value in the signature of the constructor.
+
+    Returns
+    -------
+    bool
+        True if the value is the default.
+    """
+    if value is default:
+        return True
+    if type(value) is not type(default):
+        return False
+    try:
+        return bool(value == default)
+    except ValueError:
+        return False
+
+
 class BaseEstimator:
     """Internal base class providing parameter introspection and fit-state tracking.
 
@@ -109,6 +139,36 @@ class BaseEstimator:
                 )
             setattr(self, key, val)
         return self
+
+    def __repr__(self) -> str:
+        """Return the class name with the parameters that differ from their defaults.
+
+        .. versionadded:: 0.9.5
+
+        The parameters are listed in the order of the constructor signature and
+        written with ``repr``, so a nested estimator is shown with its own
+        representation. A parameter that has no default is always listed. The
+        result is a single line, and ``str`` gives the same text.
+
+        Returns
+        -------
+        str
+            The constructor call that rebuilds the estimator, for example
+            ``Ridge(alpha=0.5)``.
+
+        Notes
+        -----
+        Accessing self.__init__ for signature introspection is flagged by
+        mypy for the same reason as in ``get_params``, and is suppressed here
+        because the method only reads the defaults and never calls it.
+        """
+        signature = inspect.signature(self.__init__)  # type: ignore[misc]
+        shown = [
+            f"{name}={value!r}"
+            for name, value in self.get_params().items()
+            if not _is_default(value, signature.parameters[name].default)
+        ]
+        return f"{type(self).__name__}({', '.join(shown)})"
 
     def _set_n_features(self, X: FeatureMatrix, /) -> None:
         """Record the number of features seen during fit.
