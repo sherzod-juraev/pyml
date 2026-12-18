@@ -31,6 +31,23 @@ class _VariadicEstimator(BaseEstimator):
         self.alpha = alpha
 
 
+class _RequiredEstimator(BaseEstimator):
+    def __init__(self, size: int, mode: str = "fast") -> None:
+        super().__init__()
+        self.size = size
+        self.mode = mode
+
+
+_NO_WEIGHTS = np.zeros(2)
+
+
+class _NestedEstimator(BaseEstimator):
+    def __init__(self, inner: BaseEstimator | None = None, weights: Any = _NO_WEIGHTS) -> None:
+        super().__init__()
+        self.inner = inner
+        self.weights = weights
+
+
 class TestInit:
     def test_is_fitted_starts_false(self):
         estimator = _DummyEstimator()
@@ -88,6 +105,96 @@ class TestSetParams:
         estimator = _DummyEstimator()
         with pytest.raises(InvalidParameterError, match="alpha"):
             estimator.set_params(gamma=1.0)
+
+
+class TestRepr:
+    def test_shows_no_parameter_when_all_are_defaults(self):
+        estimator = _DummyEstimator()
+
+        assert repr(estimator) == "_DummyEstimator()"
+
+    def test_shows_a_parameter_that_differs_from_its_default(self):
+        estimator = _DummyEstimator(alpha=0.5)
+
+        assert repr(estimator) == "_DummyEstimator(alpha=0.5)"
+
+    def test_shows_every_parameter_that_differs_from_its_default(self):
+        estimator = _DummyEstimator(alpha=0.5, beta=10)
+
+        assert repr(estimator) == "_DummyEstimator(alpha=0.5, beta=10)"
+
+    def test_hides_a_parameter_that_was_set_back_to_its_default(self):
+        estimator = _DummyEstimator(alpha=0.5)
+
+        estimator.set_params(alpha=1.0)
+
+        assert repr(estimator) == "_DummyEstimator()"
+
+    def test_reflects_a_parameter_changed_after_construction(self):
+        estimator = _DummyEstimator()
+
+        estimator.set_params(beta=7)
+
+        assert repr(estimator) == "_DummyEstimator(beta=7)"
+
+    def test_lists_parameters_in_the_order_of_the_signature(self):
+        estimator = _DummyEstimator()
+
+        estimator.set_params(beta=10)
+        estimator.set_params(alpha=0.5)
+
+        assert repr(estimator) == "_DummyEstimator(alpha=0.5, beta=10)"
+
+    def test_shows_a_value_whose_type_differs_from_the_default(self):
+        estimator = _DummyEstimator(alpha=1)
+
+        assert repr(estimator) == "_DummyEstimator(alpha=1)"
+
+    def test_shows_a_boolean_for_an_integer_default(self):
+        estimator = _DummyEstimator(beta=True)
+
+        assert repr(estimator) == "_DummyEstimator(beta=True)"
+
+    def test_always_shows_a_parameter_without_a_default(self):
+        estimator = _RequiredEstimator(size=3)
+
+        assert repr(estimator) == "_RequiredEstimator(size=3)"
+
+    def test_writes_a_string_value_with_quotes(self):
+        estimator = _RequiredEstimator(size=3, mode="slow")
+
+        assert repr(estimator) == "_RequiredEstimator(size=3, mode='slow')"
+
+    def test_ignores_variadic_args_and_kwargs(self):
+        estimator = _VariadicEstimator(alpha=3.0)
+
+        assert repr(estimator) == "_VariadicEstimator(alpha=3.0)"
+
+    def test_shows_a_nested_estimator_with_its_own_repr(self):
+        estimator = _NestedEstimator(inner=_DummyEstimator(alpha=2.0))
+
+        assert repr(estimator) == "_NestedEstimator(inner=_DummyEstimator(alpha=2.0))"
+
+    def test_hides_an_array_default_that_was_not_replaced(self):
+        estimator = _NestedEstimator()
+
+        assert repr(estimator) == "_NestedEstimator()"
+
+    def test_shows_an_array_that_is_not_the_default_object(self):
+        estimator = _NestedEstimator(weights=np.array([1.0, 2.0]))
+
+        assert repr(estimator) == "_NestedEstimator(weights=array([1., 2.]))"
+
+    def test_uses_the_class_name_of_a_subclass(self):
+        class _Child(_DummyEstimator):
+            pass
+
+        assert repr(_Child(alpha=0.5)) == "_Child(alpha=0.5)"
+
+    def test_str_gives_the_same_text(self):
+        estimator = _DummyEstimator(alpha=0.5)
+
+        assert str(estimator) == repr(estimator)
 
 
 class TestSetNFeatures:

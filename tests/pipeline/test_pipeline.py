@@ -366,6 +366,13 @@ class TestParams:
 
         assert Pipeline(steps).get_params() == {"steps": steps}
 
+    def test_repr_shows_the_steps_with_their_own_repr(self):
+        pipeline = Pipeline([("scaler", StandardScaler()), ("model", Ridge(alpha=0.5))])
+
+        assert repr(pipeline) == (
+            "Pipeline(steps=[('scaler', StandardScaler()), ('model', Ridge(alpha=0.5))])"
+        )
+
     def test_set_params_replaces_the_steps(self, regression_data):
         X, y = regression_data
         pipeline = Pipeline([("scaler", StandardScaler()), ("model", Ridge())])
