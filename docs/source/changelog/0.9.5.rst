@@ -1,0 +1,58 @@
+0.9.5
+=====
+
+Added
+-----
+
+- Every estimator has a readable ``repr``. It shows the class name and the parameters that differ
+  from their defaults, for example ``Ridge(alpha=0.5)``, instead of
+  ``<pyml.linear_model.ridge.Ridge object at 0x...>``. ``Pipeline`` shows its steps the same way.
+  (#171)
+
+Changed
+-------
+
+- The license is the BSD 3-Clause License instead of the MIT License. Releases up to 0.9.4 stay
+  under the MIT License. (#165)
+- ``LogisticRegression``, ``RidgeClassifier``, ``LassoClassifier`` and ``ElasticNetClassifier``
+  raise the same ``ValueError`` as the regressors when the loss becomes NaN or infinite. The
+  message suggests a smaller ``learning_rate`` or scaled features and does not mention ``alpha``
+  any more. (#160)
+
+Documentation
+-------------
+
+- The docstrings are corrected. ``alpha`` is described in the terms of pyml, the range of the Gini
+  impurity is right, the mention of entropy, which is not implemented, and the reference to a
+  future ``StandardScaler`` are removed, and ``KNNRegressor`` gives the formula of its weighted
+  mean. (#150)
+- The docstrings of the neighbors models say that the training data is a copy and explain the
+  distance weighting of a point at distance zero. (#158)
+- The README, the home page and the About page of the site, and the Markdown guides use a formal
+  style and describe the library with statements that can be verified. The quick example in the
+  README shows a ``Pipeline``. (#151)
+- ``THIRD_PARTY_NOTICES.md`` lists the code adapted from other projects, and the folder
+  ``third-party-licenses`` keeps their license texts. NumPy is the first entry: the code that
+  links the API pages to the source on GitHub is adapted from it. (#163)
+
+Development
+-----------
+
+- The linear models share their code. The gradient descent loop is written once, and
+  ``Ridge``, ``Lasso``, ``ElasticNet`` and their classifiers inherit each penalty from one base
+  class. The public API and the numerical results do not change. (#149, #160)
+- The neighbors models share their code. One base holds the metric and the weights, one the
+  ``n_neighbors`` check and the nearest neighbors, and one the radius and the neighbors within
+  it. The public API and the results do not change. (#158)
+- New tests pin the default values of the linear models, the stopping rule of the gradient
+  descent, the intercept of ``LogisticRegression``, and the defaults, data copies, metrics and
+  radius boundary of the neighbors models. (#149, #160, #158)
+- The settings of Ruff, mypy, pytest, coverage, doc8, rstcheck and rumdl are in tables of
+  ``pyproject.toml``, and the settings of lychee and asv are in ``.config/``. The values did not
+  change. (#167)
+- ``CONTRIBUTING.md`` keeps the first steps and the commit rules, and the other guides are in the
+  ``development`` folder. (#152)
+- ``uv.lock`` keeps Sphinx 9.1.1 for Python 3.12 and uses Sphinx 9.2.0 for Python 3.13 and newer.
+  (#169)
+- Dependency updates by Dependabot: ``ruff``, ``rumdl``, ``sphinx-lint``, ``pydata-sphinx-theme``
+  and ``sphinx-autodoc-typehints``. (#157)

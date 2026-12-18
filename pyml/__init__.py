@@ -7,7 +7,7 @@ is imported directly, e.g. ``from pyml.linear_model import Ridge`` —
 pyml itself never re-exports individual classes or functions.
 """
 
-__version__ = "0.9.4"
+__version__ = "0.9.5"
 
 import importlib
 from typing import Any
