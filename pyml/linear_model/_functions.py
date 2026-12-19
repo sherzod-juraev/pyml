@@ -70,6 +70,6 @@ def positive_probability(X: FeatureMatrix, coef: _FloatArray, intercept: float, 
     """
     z = X @ coef + intercept
     z.clip(-3e2, 3e2, out=z)
-    y_pred = 1 / (1 + np.exp(-z))
+    y_pred: _FloatArray = 1 / (1 + np.exp(-z))
     y_pred.clip(1e-15, 1 - 1e-15, out=y_pred)
     return y_pred
