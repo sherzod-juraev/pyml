@@ -280,7 +280,8 @@ class DecisionTreeClassifier(_DecisionTreeBase[np.integer[Any]], Classifier):
             The Gini impurity of each node, of shape (n_nodes,).
         """
         p = counts / n
-        return 1.0 - np.sum(p**2, axis=-1)
+        impurity: _FloatArray = 1.0 - np.sum(p**2, axis=-1)
+        return impurity
 
     def _weighted_child_impurity(
         self,
