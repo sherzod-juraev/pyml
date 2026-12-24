@@ -78,10 +78,9 @@ dev = [
     {include-group = "dev-bench"},
 ]
 # --- Documentation tools --- #
-# The checks of the reStructuredText sources: doc8 (style), rstcheck (markup) and sphinx-lint
-# (Sphinx-specific mistakes). The nox session `docs` runs them.
+# The checks of the reStructuredText sources: rstcheck (markup) and sphinx-lint (style and
+# Sphinx-specific mistakes). The nox session `docs` runs them.
 docs-lint = [
-    "doc8>=1.0.0",
     "rstcheck>=6.3.1",
     "sphinx-lint>=1.0.0",
 ]
@@ -299,14 +298,6 @@ skip_covered = true
 # Fail when the total coverage is below 99%.
 fail_under = 99
 
-# --- doc8 --- #
-[tool.doc8]
-# The same maximum line length as in Ruff.
-max-line-length = 100
-# D000 (invalid reStructuredText) is switched off. Plain docutils does not know the Sphinx
-# directives, and the markup is checked by rstcheck and by `sphinx-build -W`.
-ignore = ["D000"]
-
 # --- rstcheck --- #
 [tool.rstcheck]
 # Directives of Sphinx and its extensions are not known to rstcheck: autodoc (autoclass,
@@ -336,7 +327,7 @@ report_level = "WARNING"
 
 # --- rumdl --- #
 [tool.rumdl]
-# The same maximum line length as in Ruff and doc8.
+# The same maximum line length as in Ruff and in the sphinx-lint check of the docs.
 line-length = 100
 # The environments that asv creates hold the Markdown files of the installed packages.
 exclude = [".asv"]
