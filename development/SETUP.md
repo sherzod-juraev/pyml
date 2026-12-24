@@ -58,13 +58,13 @@ pyml/
 ## Tool settings
 
 The settings of the tools are in `pyproject.toml`, one table for each tool: `[tool.ruff]`,
-`[tool.mypy]`, `[tool.pytest]`, `[tool.coverage]`, `[tool.doc8]`, `[tool.rstcheck]`,
+`[tool.mypy]`, `[tool.pytest]`, `[tool.coverage]`, `[tool.rstcheck]`,
 `[tool.rumdl]` and `[tool.interrogate]`. Each tool finds its table on its own, so a call without
 nox (`uv run pytest`, an editor) uses the same settings as the nox sessions.
 
 > [!WARNING]
 > Do not add a separate settings file for one of these tools (`ruff.toml`, `mypy.ini`,
-> `pytest.toml`, `.coveragerc`, `doc8.ini`, `.rstcheck.cfg`, `rumdl.toml`). A tool reads the first
+> `pytest.toml`, `.coveragerc`, `.rstcheck.cfg`, `rumdl.toml`). A tool reads the first
 > settings file that it finds and never merges it with another, so the table in `pyproject.toml`
 > would be ignored without a warning.
 
@@ -92,7 +92,7 @@ runtime dependencies (NumPy and SciPy) stay in `[project].dependencies`.
 | `dev-bench` | asv |
 | `dev` | All the `dev-*` groups above |
 | `examples` | matplotlib and pyml-datasets (the example scripts) |
-| `docs-lint` | doc8, rstcheck, sphinx-lint |
+| `docs-lint` | rstcheck, sphinx-lint |
 | `docs-links` | lychee-bin (lychee) |
 | `docs-build` | `examples`, Sphinx, sphinx-gallery and the other extensions |
 | `docs` | `docs-lint` and `docs-build` |
@@ -152,7 +152,7 @@ commands. This guarantees reproducibility across machines and Python versions.
 | `types` | 3.13 | mypy (strict) on `pyml`, `tests`, `examples` and `benchmarks` |
 | `docstrings` | 3.13 | interrogate, docstring coverage must be 100% |
 | `tests` | 3.12, 3.13, 3.14 | pytest and the coverage of `pyml` |
-| `docs` | 3.13 | deletes the old build; sphinx-lint, doc8, rstcheck, `sphinx-build -W`; runs every example |
+| `docs` | 3.13 | deletes the old build; sphinx-lint, rstcheck, `sphinx-build -W`; runs every example |
 | `linkcheck` | 3.13 | Sphinx linkcheck, validity of every link in the docs |
 | `linkcheck-md` | 3.13 | lychee, validity of every link in the Markdown files |
 | `tests-min` | 3.12 | as `tests`, with the oldest NumPy and SciPy that pyml supports |

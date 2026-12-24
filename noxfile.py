@@ -75,10 +75,10 @@ def _clean_docs(session: nox.Session) -> None:
     There are two kinds of leftovers, and neither is in git (see .gitignore). One is the folders
     that sphinx-gallery writes into the documentation during a build: one for every family of
     examples, and one for the back references. The style tools cannot be told to skip a folder
-    (sphinx-lint reads no configuration file, rstcheck has no setting for paths, and doc8 matches
-    globs against "/" paths), and sphinx-gallery writes the folders with the line endings of the
-    operating system, so the tools must not find them. The other is the build folder, which holds
-    the saved environment of Sphinx and would hide the warnings of the pages that did not change.
+    (sphinx-lint reads no configuration file, and rstcheck has no setting for paths), and
+    sphinx-gallery writes the folders with the line endings of the operating system, so the tools
+    must not find them. The other is the build folder, which holds the saved environment of Sphinx
+    and would hide the warnings of the pages that did not change.
     Both are deleted, so the checks and the build always start from nothing, with the same code on
     every system. The ``index.rst`` of the examples is in git and stays, and so does the folder
     of the ``linkcheck`` session. ``make clean`` of ``docs/Makefile`` and ``docs/make.bat`` follows
@@ -205,8 +205,10 @@ def docs(session: nox.Session) -> None:
     """
     sync(session, "--group", "docs")
     _clean_docs(session)
-    session.run("sphinx-lint", _DOCS_SOURCE)
-    session.run("doc8", _DOCS_SOURCE)
+    # The checker `line-too-long` is off by default. 100 is the maximum line length of Ruff.
+    session.run(
+        "sphinx-lint", "--enable", "line-too-long", "--max-line-length", "100", _DOCS_SOURCE
+    )
     session.run("rstcheck", "--recursive", _DOCS_SOURCE)
     session.run("sphinx-build", "-b", "html", "-W", "--keep-going", _DOCS_SOURCE, _DOCS_HTML)
 

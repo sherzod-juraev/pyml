@@ -269,7 +269,7 @@ and `content: none` for the theme's pseudo-elements; do not remove them when tid
 ## Checks
 
 ```bash
-uv run nox -s docs      # deletes the old build, then sphinx-lint, doc8, rstcheck and the build
+uv run nox -s docs      # deletes the old build, then sphinx-lint, rstcheck and the build
 uv run nox -s lint      # style checks, includes the example scripts
 uv run nox -s types     # mypy strict, includes the example scripts
 ```
