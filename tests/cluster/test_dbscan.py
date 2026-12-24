@@ -144,7 +144,7 @@ class TestBlocking:
         )
         expected = DBSCAN(eps=1.2, min_samples=4, metric=metric).fit_predict(X)
 
-        monkeypatch.setattr("pyml.cluster.dbscan._MAX_BLOCK_ELEMENTS", rows_per_block * X.shape[0])
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", rows_per_block * X.shape[0])
         labels = DBSCAN(eps=1.2, min_samples=4, metric=metric).fit_predict(X)
 
         assert np.array_equal(labels, expected)
@@ -153,7 +153,7 @@ class TestBlocking:
         X = rng.normal(size=(30, 2))
         expected = DBSCAN(eps=0.8, min_samples=3).fit_predict(X)
 
-        monkeypatch.setattr("pyml.cluster.dbscan._MAX_BLOCK_ELEMENTS", 1)
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 1)
 
         assert np.array_equal(DBSCAN(eps=0.8, min_samples=3).fit_predict(X), expected)
 
@@ -167,7 +167,7 @@ class TestBlocking:
             return original(self, X_block, X_all)
 
         monkeypatch.setattr(DBSCAN, "_eps_neighborhoods", spy)
-        monkeypatch.setattr("pyml.cluster.dbscan._MAX_BLOCK_ELEMENTS", 10 * X.shape[0])
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 10 * X.shape[0])
 
         DBSCAN(eps=0.8, min_samples=3).fit(X)
 

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from ..core._blocks import block_slices
 from ..core.base import Regressor
 from ..core.dtypes import RegressionTarget
 from ..core.validation.constraints import Finite, OrNone
@@ -18,9 +19,6 @@ if TYPE_CHECKING:
 
     from ..core.dtypes import FeatureMatrix
     from ..core.validation.constraints import Constraint
-
-
-_MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
 
 class RadiusNeighborsRegressor(_RadiusBase[np.floating[Any], float], Regressor):
@@ -135,10 +133,8 @@ class RadiusNeighborsRegressor(_RadiusBase[np.floating[Any], float], Regressor):
             outlier_label is None.
         """
         y_pred = np.empty(shape=X.shape[0], dtype=self.y_.dtype)
-        block_size = max(1, _MAX_BLOCK_ELEMENTS // self.X_.shape[0])
-        for start in range(0, X.shape[0], block_size):
-            stop = start + block_size
-            y_pred[start:stop] = self._predict_block(X[start:stop])
+        for block in block_slices(X.shape[0], self.X_.shape[0]):
+            y_pred[block] = self._predict_block(X[block])
         return y_pred
 
     def _aggregate_point(

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from ..core._blocks import block_slices
 from ..core.base import Regressor
 from ..core.dtypes import RegressionTarget
 from ._knn_base import _KNNBase
@@ -17,7 +18,6 @@ if TYPE_CHECKING:
 
     _FloatArray = npt.NDArray[np.floating[Any]]
     _IntegerArray = npt.NDArray[np.integer[Any]]
-_MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
 
 class KNNRegressor(_KNNBase[np.floating[Any]], Regressor):
@@ -109,10 +109,8 @@ class KNNRegressor(_KNNBase[np.floating[Any]], Regressor):
             the (optionally distance-weighted) average of each query point's
             nearest neighbors' targets.
         """
-        block_size = max(1, _MAX_BLOCK_ELEMENTS // self.X_.shape[0])
         blocks = [
-            self._predict_block(X[start : start + block_size])
-            for start in range(0, X.shape[0], block_size)
+            self._predict_block(X[block]) for block in block_slices(X.shape[0], self.X_.shape[0])
         ]
         return np.concatenate(blocks) if blocks else np.empty(0, dtype=self.y_.dtype)
 

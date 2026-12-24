@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.stats import mode
 
+from ..core._blocks import block_slices
 from ..core.base import Classifier
 from ..core.dtypes import ClassificationTarget
 from ._knn_base import _KNNBase
@@ -18,8 +19,6 @@ if TYPE_CHECKING:
 
     _FloatArray = npt.NDArray[np.floating[Any]]
     _IntegerArray = npt.NDArray[np.integer[Any]]
-
-_MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
 
 class KNNClassifier(_KNNBase[np.integer[Any]], Classifier):
@@ -175,8 +174,6 @@ class KNNClassifier(_KNNBase[np.integer[Any]], Classifier):
             point's nearest neighbors' labels.
         """
         y_pred = np.empty(X.shape[0], dtype=self.y_.dtype)
-        block_size = max(1, _MAX_BLOCK_ELEMENTS // self.X_.shape[0])
-        for start in range(0, X.shape[0], block_size):
-            stop = start + block_size
-            y_pred[start:stop] = self._predict_block(X[start:stop])
+        for block in block_slices(X.shape[0], self.X_.shape[0]):
+            y_pred[block] = self._predict_block(X[block])
         return y_pred

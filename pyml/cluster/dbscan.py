@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy.spatial.distance import cdist
 
+from ..core._blocks import block_slices
 from ..core.base import Clusterer
 from ..core.exceptions import InvalidParameterError
 from ..core.options import DISTANCE_METRIC
@@ -20,8 +21,6 @@ if TYPE_CHECKING:
     from ..core.dtypes import ClusterLabels, FeatureMatrix
     from ..core.options import DistanceMetric
     from ..core.validation.constraints import Constraint
-
-_MAX_BLOCK_ELEMENTS = 1 << 22  # distances computed at once: about 32 MB of float64
 
 
 class DBSCAN(Clusterer):
@@ -183,9 +182,8 @@ class DBSCAN(Clusterer):
             )
         self.labels_ = np.full(X.shape[0], -2, dtype=np.int32)
         neighborhoods: list[npt.NDArray[np.intp]] = []
-        block_size = max(1, _MAX_BLOCK_ELEMENTS // X.shape[0])
-        for start in range(0, X.shape[0], block_size):
-            neighborhoods.extend(self._eps_neighborhoods(X[start : start + block_size], X))
+        for block in block_slices(X.shape[0], X.shape[0]):
+            neighborhoods.extend(self._eps_neighborhoods(X[block], X))
         cluster_idx = 0
         for i in range(X.shape[0]):
             if self.labels_[i] >= 0:

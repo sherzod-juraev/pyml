@@ -162,9 +162,7 @@ class TestBlocking:
         model = RadiusNeighborsClassifier(radius=2.0, weights=weights, outlier_label=-1).fit(X, y)
         expected = model.predict(queries)
 
-        monkeypatch.setattr(
-            "pyml.neighbors.radius_classifier._MAX_BLOCK_ELEMENTS", rows_per_block * X.shape[0]
-        )
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", rows_per_block * X.shape[0])
 
         assert np.array_equal(model.predict(queries), expected)
 
@@ -175,7 +173,7 @@ class TestBlocking:
         model = RadiusNeighborsClassifier(radius=3.0, outlier_label=-1).fit(X, y)
         expected = model.predict(queries)
 
-        monkeypatch.setattr("pyml.neighbors.radius_classifier._MAX_BLOCK_ELEMENTS", 1)
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 1)
 
         assert np.array_equal(model.predict(queries), expected)
 
@@ -185,7 +183,7 @@ class TestBlocking:
         queries = np.vstack([X[:5], [[100.0, 100.0]]])
         model = RadiusNeighborsClassifier(radius=1.0).fit(X, y)
 
-        monkeypatch.setattr("pyml.neighbors.radius_classifier._MAX_BLOCK_ELEMENTS", 2 * X.shape[0])
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 2 * X.shape[0])
 
         with pytest.raises(NoNeighborsError):
             model.predict(queries)
@@ -196,7 +194,7 @@ class TestBlocking:
         queries = rng.uniform(0, 10, size=(10, 2))
         model = RadiusNeighborsClassifier(radius=3.0, outlier_label=-1).fit(X, y)
 
-        monkeypatch.setattr("pyml.neighbors.radius_classifier._MAX_BLOCK_ELEMENTS", 4 * X.shape[0])
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 4 * X.shape[0])
 
         assert model.predict(queries).dtype == y.dtype
 
@@ -213,7 +211,7 @@ class TestBlocking:
             return original(self, X_block)
 
         monkeypatch.setattr(RadiusNeighborsClassifier, "_predict_block", spy)
-        monkeypatch.setattr("pyml.neighbors.radius_classifier._MAX_BLOCK_ELEMENTS", 5 * X.shape[0])
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 5 * X.shape[0])
 
         model.predict(queries)
 

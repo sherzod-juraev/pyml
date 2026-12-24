@@ -138,9 +138,7 @@ class TestBlocking:
         model = KNNRegressor(n_neighbors=5, weights=weights).fit(X, y)
         expected = model.predict(queries)
 
-        monkeypatch.setattr(
-            "pyml.neighbors.knn_regressor._MAX_BLOCK_ELEMENTS", rows_per_block * X.shape[0]
-        )
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", rows_per_block * X.shape[0])
 
         assert np.allclose(model.predict(queries), expected)
 
@@ -151,7 +149,7 @@ class TestBlocking:
         model = KNNRegressor(n_neighbors=5).fit(X, y)
         expected = model.predict(queries)
 
-        monkeypatch.setattr("pyml.neighbors.knn_regressor._MAX_BLOCK_ELEMENTS", 1)
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 1)
 
         assert np.allclose(model.predict(queries), expected)
 
@@ -163,7 +161,7 @@ class TestBlocking:
         model = KNNRegressor(n_neighbors=3, weights=weights).fit(X, y)
         expected_dtype = model.predict(queries).dtype
 
-        monkeypatch.setattr("pyml.neighbors.knn_regressor._MAX_BLOCK_ELEMENTS", 4 * X.shape[0])
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 4 * X.shape[0])
 
         assert model.predict(queries).dtype == expected_dtype
 
@@ -180,7 +178,7 @@ class TestBlocking:
             return original(self, X_block)
 
         monkeypatch.setattr(KNNRegressor, "_predict_block", spy)
-        monkeypatch.setattr("pyml.neighbors.knn_regressor._MAX_BLOCK_ELEMENTS", 5 * X.shape[0])
+        monkeypatch.setattr("pyml.core._blocks.MAX_BLOCK_ELEMENTS", 5 * X.shape[0])
 
         model.predict(queries)
 
