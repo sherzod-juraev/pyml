@@ -18,6 +18,11 @@
 Its estimators share one interface, and the API reference gives the formulas behind the models.
 It does not depend on deep learning frameworks.
 
+> [!NOTE]
+> **Project status: paused.** pyml was built to learn machine learning by implementing it from
+> scratch, and it has served that purpose. It is not archived: models may be added occasionally,
+> but there is no schedule, and responses to issues and pull requests may be slow.
+
 - **Documentation**: <https://pyml-edu.readthedocs.io>
 - **Source code**: <https://github.com/sherzod-juraev/pyml>
 - **Datasets**: [pyml-datasets](https://pyml-datasets.readthedocs.io/en/latest/), a companion
